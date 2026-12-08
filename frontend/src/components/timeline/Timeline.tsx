@@ -2,7 +2,7 @@ import { Ban, ChevronRight, Clock, Hourglass, Navigation, TriangleAlert, type Lu
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { Fragment, useId, type ReactNode } from 'react'
 import { MODE_META, ModeIcon } from '@/components/icons'
-import { FixedTag, HoursTag, HoursUnknownTag, RoughTag, RouteCheckTag, Tag } from '@/components/ui/Tag'
+import { FixedTag, HoursTag, HoursUnknownTag, NotesTag, RoughTag, RouteCheckTag, Tag } from '@/components/ui/Tag'
 import { duration, hhmm, rupees, spokenDuration, unbroken } from '@/lib/format'
 import { T, useTl } from '@/lib/i18n'
 import { setRooAnchor } from '@/lib/rooAnchor'
@@ -236,6 +236,7 @@ function stopTags(stop: { task?: StopView['task'] }) {
   if (t?.fixedStart) tags.push(<FixedTag key="fx" at={t.fixedStart} />)
   if (t?.window) tags.push(<HoursTag key="w" closesAt={t.window.closesAt} />)
   if (t?.hoursUnknown) tags.push(<HoursUnknownTag key="h" />)
+  if (t?.notes) tags.push(<NotesTag key="n" />)
   return tags
 }
 
@@ -243,6 +244,7 @@ function stopSpoken(stop: StopView, now: number) {
   const parts = [hhmm(stop.time), stop.title, stop.area]
   if (stop.task?.fixedStart) parts.push('fixed time')
   if (stop.task?.window) parts.push(`open till ${stop.task.window.closesAt}`)
+  if (stop.task?.notes) parts.push('notes kept')
   if (stop.problem === 'closed') parts.push('closes before you can finish')
   if (stop.problem === 'late') parts.push('at risk: you may miss the fixed time')
   parts.push(stop.status === 'now' ? `now, ${hhmm(now)}` : stop.status === 'done' ? 'done' : '')

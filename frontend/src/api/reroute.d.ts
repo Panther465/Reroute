@@ -621,6 +621,24 @@ export interface paths {
         patch: operations["edit_task_v1_trips__trip_id__tasks__task_id__patch"];
         trace?: never;
     };
+    "/v1/trips/{trip_id}/tasks/{task_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Keep notes with a task: what was said and agreed at a meeting, and what was scheduled from it */
+        put: operations["save_notes_v1_trips__trip_id__tasks__task_id__notes_put"];
+        post?: never;
+        /** Remove a task's notes */
+        delete: operations["delete_notes_v1_trips__trip_id__tasks__task_id__notes_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trips/{trip_id}/plans": {
         parameters: {
             query?: never;
@@ -1366,6 +1384,23 @@ export interface components {
             /** Optionsetid */
             optionSetId?: string | null;
         };
+        /** ActionItemIn */
+        ActionItemIn: {
+            /** Text */
+            text: string;
+            /**
+             * Done
+             * @default false
+             */
+            done: boolean;
+        };
+        /** ActionItemOut */
+        ActionItemOut: {
+            /** Text */
+            text: string;
+            /** Done */
+            done: boolean;
+        };
         /** ActivateIn */
         ActivateIn: {
             /** Idempotencykey */
@@ -2066,6 +2101,23 @@ export interface components {
             /** Fares */
             fares: components["schemas"]["FlightFareOut"][];
         };
+        /**
+         * FollowUpIn
+         * @description A task scheduled from the meeting, in this trip.
+         */
+        FollowUpIn: {
+            /** Taskid */
+            taskId: string;
+            /** Title */
+            title: string;
+        };
+        /** FollowUpOut */
+        FollowUpOut: {
+            /** Taskid */
+            taskId: string;
+            /** Title */
+            title: string;
+        };
         /** ForgotPasswordIn */
         ForgotPasswordIn: {
             /** Email */
@@ -2300,6 +2352,49 @@ export interface components {
             darkViewportUrl?: string | null;
             /** Expiresat */
             expiresAt?: string | null;
+        };
+        /**
+         * MeetingNotesIn
+         * @description What was said and agreed at a meeting. Saving replaces the notes the task had.
+         */
+        MeetingNotesIn: {
+            /** Summary */
+            summary: string;
+            /**
+             * Actionitems
+             * @default []
+             */
+            actionItems: components["schemas"]["ActionItemIn"][];
+            /**
+             * Followups
+             * @default []
+             */
+            followUps: components["schemas"]["FollowUpIn"][];
+            /**
+             * Source
+             * @default sheet
+             * @enum {string}
+             */
+            source: "voice" | "chat" | "sheet";
+        };
+        /** MeetingNotesOut */
+        MeetingNotesOut: {
+            /** Summary */
+            summary: string;
+            /** Actionitems */
+            actionItems: components["schemas"]["ActionItemOut"][];
+            /** Followups */
+            followUps: components["schemas"]["FollowUpOut"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "voice" | "chat" | "sheet";
+            /**
+             * Savedat
+             * Format: date-time
+             */
+            savedAt: string;
         };
         /** MovedOut */
         MovedOut: {
@@ -2828,7 +2923,11 @@ export interface components {
             /** Tripid */
             tripId?: string | null;
             /** Mode */
-            mode?: "tourist" | null;
+            mode?: ("tourist" | "debrief") | null;
+            /** Meetingtaskid */
+            meetingTaskId?: string | null;
+            /** Source */
+            source?: ("voice" | "chat" | "sheet") | null;
         };
         /** RooAgentOut */
         RooAgentOut: {
@@ -2874,7 +2973,9 @@ export interface components {
             /** Tripid */
             tripId?: string | null;
             /** Mode */
-            mode?: "tourist" | null;
+            mode?: ("tourist" | "debrief") | null;
+            /** Meetingtaskid */
+            meetingTaskId?: string | null;
         };
         /**
          * RooLiveOut
@@ -3315,6 +3416,7 @@ export interface components {
              * Format: date
              */
             day: string;
+            notes?: components["schemas"]["MeetingNotesOut"] | null;
             /** Jobid */
             jobId?: string | null;
         };
@@ -3407,6 +3509,7 @@ export interface components {
              * Format: date
              */
             day: string;
+            notes?: components["schemas"]["MeetingNotesOut"] | null;
         };
         /** TaskPatch */
         TaskPatch: {
@@ -5088,6 +5191,76 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TaskEditOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_notes_v1_trips__trip_id__tasks__task_id__notes_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingNotesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_notes_v1_trips__trip_id__tasks__task_id__notes_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

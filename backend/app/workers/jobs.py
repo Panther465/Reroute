@@ -19,7 +19,7 @@ from app.db import session_scope
 from app.errors import ApiError
 from app.models import Place, Plan, Task, Trip, User
 from app.redis_client import get_redis
-from app.services import leg_paths, loop, morning, push, traffic
+from app.services import leg_paths, loop, meetings, morning, push, traffic
 from app.services.day import RULE, DayContext, sense, trip_day
 
 log = logging.getLogger("reroute.jobs")
@@ -235,6 +235,7 @@ def send_nudges(trip_id: str) -> None:
       traffic, not live data), with how much earlier to leave;
     - "behind": still not on the way 5 minutes after the next leave-by, as sense() sees it from the clock, and the
       leave-now alert at that time never went out (a check missed its 5 minutes, or the plan came after them).
+    None while the traveller is in a meeting (services/meetings.py).
     """
     r = get_redis()
     pushes: list[push.PushAlert] = []
@@ -243,7 +244,8 @@ def send_nudges(trip_id: str) -> None:
         if trip is None:
             return
         ctx = sense(db, trip, now_for(trip_id))
-        if ctx.active is None:
+        # In a meeting Rico keeps quiet: nothing is marked as sent, so a check-in still due once it's over comes then.
+        if ctx.active is None or meetings.meeting_on(ctx) is not None:
             return
         user_id, plan_id = trip.user_id, ctx.active.plan_id
         for leg in ctx.remaining_legs:

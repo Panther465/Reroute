@@ -207,6 +207,9 @@ class Task(Base):
     priority: Mapped[int] = mapped_column(Integer, default=2)
     state: Mapped[str] = mapped_column(String(20), default="planned")
     hours_unknown: Mapped[bool] = mapped_column(Boolean, default=False)
+    #: What was said and agreed at a meeting (services/meetings.py): a summary, action items and the follow-ups
+    #: scheduled from it, as the API sends them (camelCase). None until saved.
+    notes: Mapped[dict | None] = mapped_column(JsonB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

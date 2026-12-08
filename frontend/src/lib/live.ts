@@ -89,7 +89,8 @@ function handle(tripId: string, e: LiveEvent) {
     // Rico checks in on his own (busy roads ahead, or running behind): his bubble, once, even if a push brought it too.
     if (!seenAlert(tripId, `nudge-${String(e.data.seq)}`, `${String(e.data.reason)}|${String(e.data.leaveBy)}`)) {
       const bubble = ricoBubble(e.data)
-      if (bubble) {
+      // The server holds check-ins during a meeting; one that comes anyway doesn't pop up in it.
+      if (bubble && !getState().meeting) {
         setState({ ricoBubble: bubble })
         ricoSound('appear')
       }

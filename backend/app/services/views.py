@@ -11,6 +11,7 @@ from app.clock import is_simulated, tz_for
 from app.models import Place, Plan, RerouteLog, Task, Trip
 from app.schemas import (
     LogEntryOut,
+    MeetingNotesOut,
     OptionOut,
     OptionSetOut,
     PlaceOut,
@@ -62,6 +63,7 @@ def task_out(task: Task) -> TaskOut:
         state=task.state,  # type: ignore[arg-type]
         hours_unknown=task.hours_unknown,
         day=task.day,
+        notes=MeetingNotesOut.model_validate(task.notes) if task.notes else None,
     )
 
 

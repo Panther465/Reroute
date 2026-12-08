@@ -204,6 +204,19 @@ Email goes to Mailpit locally: open http://localhost:8025 to read it and click i
 | With the AI helper on: "can the bank wait till Thursday?" | Both | Rico understands free wording and still asks before changing anything |
 | With the AI helper and the key: "skip the university office, book a cab to the bank and go dark" | Both | Rico says what it looked at, then shows one card: *Rico will do 3 things*. Nothing changes until **Do all**. Then each step gets a tick, the ride is booked, dark mode comes on, and **Undo** puts it all back |
 
+### Meeting mode
+
+| Step | Account | What should happen |
+|---|---|---|
+| **Simulate → Current time 10:30** | D | Today shows **In a meeting** until 11:00, 30 min left, a progress bar, "Rico and alerts that can wait stay quiet till then" and "Next: leave at 11:05 for the bank", in place of the Next card. Rico on the Now line says "Good luck in the meeting! I’ll keep quiet till 11:00." and naps. Elsewhere, small Rico naps too |
+| While it's on, wait for a nudge (busy roads, or a toast) | D | None from Rico, and alerts that can wait come as a toast with no sound. A leave-now alert still comes |
+| **Simulate → Current time 11:05** | D | A green **Meeting over** card above the Next card: "How did the meeting go?" with **Debrief**, **Talk to Rico** (the key) and **Not now**. Rico on the Now line: "The meeting should be over. How did it go?" with **Tell me** |
+| **Debrief**, then say or type "It went well, they liked the plan. They want a follow-up meeting tomorrow at 11 at the same office. I need to drop the signed papers at the University office before 3. And email them the proposal tonight." → **Schedule it** (the AI helper and the key) | D | Rico's card, *Rico will do 4 things*: mark the meeting done, add the follow-up meeting tomorrow at 11:00, have the University office finished by 15:00, and save the notes. Nothing changes until **Do all**; then each step gets a tick and the day re-plans. **Undo** puts it back (the meeting stays done) |
+| The same in Rico's chat, or out loud with **Talk to Rico** (or "Hey Rico" on Android) | D | His first words are about the meeting; what's said becomes the same one card |
+| Tap the meeting on the timeline (a **Notes** tag on it) | Both | **Meeting notes**: the summary, the action items to tick off, "Scheduled from it" with the follow-up's day and time, and how they were kept. **Edit** changes them; **Remove** deletes them |
+| Without Rico's key (or without the AI helper): **Keep notes** | Both | A sheet to write the summary and action items by hand |
+| **Not now** on the card | Both | The card goes and stays gone for that meeting |
+
 ### Raasta (shared autos)
 
 | Step | Account | What should happen |

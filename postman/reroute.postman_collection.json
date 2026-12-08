@@ -1231,6 +1231,231 @@
           ]
         },
         {
+          "name": "Keep notes from the meeting",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/trips/trip-001/tasks/task-meet/notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trips",
+                "trip-001",
+                "tasks",
+                "task-meet",
+                "notes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"They liked the plan and want a follow-up tomorrow.\",\n  \"actionItems\": [\n    {\n      \"text\": \"Email them the proposal, by tonight\"\n    }\n  ],\n  \"source\": \"sheet\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const n = pm.response.json().notes;",
+                  "pm.test('kept with the meeting', () => { pm.expect(n.actionItems).to.eql([{text: 'Email them the proposal, by tonight', done: false}]); pm.expect(n.followUps).to.eql([]); pm.expect(n.savedAt).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trips/trip-001/tasks/task-meet/notes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "trips",
+                    "trip-001",
+                    "tasks",
+                    "task-meet",
+                    "notes"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"summary\": \"They liked the plan and want a follow-up tomorrow.\",\n  \"actionItems\": [\n    {\n      \"text\": \"Email them the proposal, by tonight\"\n    }\n  ],\n  \"source\": \"sheet\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"taskId\": \"task-meet\",\n  \"title\": \"Meeting\",\n  \"state\": \"planned\",\n  \"notes\": {\n    \"summary\": \"They liked the plan and want a follow-up tomorrow.\",\n    \"actionItems\": [\n      {\n        \"text\": \"Email them the proposal, by tonight\",\n        \"done\": false\n      }\n    ],\n    \"followUps\": [],\n    \"source\": \"sheet\",\n    \"savedAt\": \"2026-10-14T11:00:00+05:30\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "A follow-up must be a task of the trip",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/trips/trip-001/tasks/task-meet/notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trips",
+                "trip-001",
+                "tasks",
+                "task-meet",
+                "notes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"Follow-up booked.\",\n  \"followUps\": [\n    {\n      \"taskId\": \"task-elsewhere\",\n      \"title\": \"Somewhere else\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The notes come with the trip",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/trips/trip-001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trips",
+                "trip-001"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('notes on the meeting', () => pm.expect(pm.response.json().tasks.find(t => t.taskId === 'task-meet').notes.summary).to.include('follow-up'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the notes",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/trips/trip-001/tasks/task-meet/notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trips",
+                "trip-001",
+                "tasks",
+                "task-meet",
+                "notes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Create a share link",
           "request": {
             "method": "POST",

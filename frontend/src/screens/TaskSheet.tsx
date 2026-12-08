@@ -1,14 +1,18 @@
-import { Ban, CircleCheck, Clock, MapPin } from 'lucide-react'
+import { Ban, CircleCheck, Clock, MapPin, NotebookPen } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import type { Body, Task, TaskIn, Trip } from '@/api/types'
+import { MeetingNotesView } from '@/components/MeetingNotes'
+import { MeetingNotesSheet } from '@/components/MeetingNotesSheet'
 import { Button } from '@/components/ui/Button'
 import { Sheet } from '@/components/ui/Sheet'
 import { FixedTag, HoursTag, PriorityTag } from '@/components/ui/Tag'
 import { applyServerChange, checkIn, playLater, playTaskEdit, saveTaskEdit, sendSkip, SKIP_TOAST } from '@/lib/actions'
 import { duration, hhmm } from '@/lib/format'
 import { T } from '@/lib/i18n'
-import { showToast } from '@/lib/store'
+import { meetingFor } from '@/lib/meeting'
+import { hasRico } from '@/lib/rico'
+import { setState, showToast } from '@/lib/store'
 import type { DayView, StopView } from '@/lib/timeline'
 import { CheckInConfirm } from './CheckInConfirm'
 import { TaskFormSheet } from './TaskForm'
@@ -18,8 +22,17 @@ export function TaskSheet({ trip, view, clock, stop, onClose }: { trip: Trip; vi
   const [editing, setEditing] = useState<Task | null>(null)
   const [skipping, setSkipping] = useState(false)
   const [confirmEarly, setConfirmEarly] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
   const task = stop?.task
   const apiTask = trip.tasks.find((t) => t.taskId === task?.taskId) ?? null
+  // A meeting keeps notes: once it has begun, Rico can hear how it went (or they're written by hand).
+  const meeting = task ? meetingFor(trip, task.taskId, view) : null
+  const begun = !!stop && (task?.state === 'done' || clock >= stop.time)
+  const debrief = () => {
+    if (!meeting) return
+    onClose()
+    setState({ debriefOpen: meeting })
+  }
   const finished = task?.state === 'done' || stop?.status === 'done'
   const actionable = !!task && !finished
 
@@ -59,7 +72,7 @@ export function TaskSheet({ trip, view, clock, stop, onClose }: { trip: Trip; vi
   return (
     <>
       <Sheet
-        open={!!stop && !editing && !confirmEarly}
+        open={!!stop && !editing && !confirmEarly && !notesOpen}
         onOpenChange={(o) => !o && !skipping && onClose()}
         title={stop?.title ?? ''}
         footer={
@@ -98,6 +111,12 @@ export function TaskSheet({ trip, view, clock, stop, onClose }: { trip: Trip; vi
               {task.window && <HoursTag closesAt={task.window.closesAt} />}
               <PriorityTag priority={task.priority} always />
             </div>
+            {apiTask?.notes && <MeetingNotesView trip={trip} taskId={apiTask.taskId} notes={apiTask.notes} onEdit={() => setNotesOpen(true)} />}
+            {meeting && begun && !apiTask?.notes && task.state !== 'skipped' && (
+              <Button variant="secondary" size="md" onClick={debrief} icon={<NotebookPen size={18} strokeWidth={1.75} aria-hidden="true" />}>
+                {hasRico ? 'Tell Rico how it went' : 'Keep notes from it'}
+              </Button>
+            )}
             {finished && <p className="t-body text-ink-2">Done. Nice work.</p>}
             {!finished && stop.status === 'now' && <p className="t-body text-ink-2">Mark it done when you finish. If it runs over, use Running late.</p>}
             {!finished && stop.status === 'upcoming' && <p className="t-small text-ink-2">Skipping moves your later stops up. You can undo it.</p>}
@@ -105,6 +124,7 @@ export function TaskSheet({ trip, view, clock, stop, onClose }: { trip: Trip; vi
         )}
       </Sheet>
       <TaskFormSheet trip={trip} open={!!editing} onOpenChange={(o) => !o && setEditing(null)} initial={editing} onSave={save} />
+      <MeetingNotesSheet trip={trip} meeting={apiTask} open={notesOpen} onOpenChange={setNotesOpen} />
       {stop && task && (
         <CheckInConfirm open={confirmEarly} onOpenChange={(o) => !o && setConfirmEarly(false)} title={task.title} start={stop.time} clock={clock} onConfirm={markDone} />
       )}

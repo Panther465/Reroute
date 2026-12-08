@@ -140,6 +140,12 @@ export function raise(spec: AlertSpec, opts: { force?: boolean } = {}) {
   const tone = spec.tone ?? 'nudge'
   // The toast is announced to screen readers by itself (a polite live region), so it isn't announced twice.
   showToast({ title: spec.title })
+  // In a meeting, what can wait comes quietly: the toast only, no buzz, chime or voice, and a silent notification.
+  // "Time to leave" still sounds.
+  if (getState().meeting && tone !== 'urgent') {
+    if (getState().leaveAlerts && canNotify() && document.visibilityState !== 'visible') void notify('Reroute', { body: spec.title, tag: spec.tag ?? spec.key, silent: true })
+    return
+  }
   if (prefs.vibrate && 'vibrate' in navigator) navigator.vibrate?.(tone === 'urgent' ? [180, 90, 180] : tone === 'arrive' ? [80, 60, 80, 60, 200] : 120)
   // The chime first, then Roo's voice, after any alert still sounding.
   sounding = sounding.then(async () => {

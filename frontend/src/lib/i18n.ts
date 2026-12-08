@@ -89,6 +89,8 @@ const hi: Record<string, string> = {
   'Your trip': 'आपकी यात्रा',
   'Your activity': 'आपकी गतिविधि',
   'Time to leave': 'निकलने का समय',
+  'In a meeting': 'मीटिंग में',
+  'Meeting over': 'मीटिंग खत्म',
 }
 
 export function useT() {

@@ -1207,6 +1207,84 @@
 							"response": []
 						},
 						{
+							"name": "Save meeting notes",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/v1/trips/:trip_id/tasks/:task_id/notes",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"v1",
+										"trips",
+										":trip_id",
+										"tasks",
+										":task_id",
+										"notes"
+									],
+									"variable": [
+										{
+											"key": "trip_id",
+											"value": "{{tripId}}"
+										},
+										{
+											"key": "task_id",
+											"value": "{{taskId}}"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"summary\": \"They liked the plan and want a follow-up tomorrow to agree the details.\",\n    \"actionItems\": [\n        {\n            \"text\": \"Email them the proposal, by tonight\",\n            \"done\": false\n        }\n    ],\n    \"followUps\": [],\n    \"source\": \"sheet\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Delete meeting notes",
+							"request": {
+								"method": "DELETE",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/v1/trips/:trip_id/tasks/:task_id/notes",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"v1",
+										"trips",
+										":trip_id",
+										"tasks",
+										":task_id",
+										"notes"
+									],
+									"variable": [
+										{
+											"key": "trip_id",
+											"value": "{{tripId}}"
+										},
+										{
+											"key": "task_id",
+											"value": "{{taskId}}"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
 							"name": "Delete task",
 							"request": {
 								"method": "DELETE",
@@ -2551,6 +2629,39 @@
 							"response": []
 						},
 						{
+							"name": "Tell Rico how a meeting went",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/v1/roo/turns",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"v1",
+										"roo",
+										"turns"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"idempotencyKey\": \"{{$guid}}\",\n    \"message\": \"It went well. They want a follow-up meeting tomorrow at 11 at the same office, and I need to email them the proposal tonight.\",\n    \"tripId\": \"{{tripId}}\",\n    \"mode\": \"debrief\",\n    \"meetingTaskId\": \"{{taskId}}\",\n    \"source\": \"chat\",\n    \"history\": []\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
 							"name": "Get proposal",
 							"request": {
 								"method": "GET",
@@ -2682,6 +2793,39 @@
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"idempotencyKey\": \"{{$guid}}\",\n    \"tripId\": \"{{tripId}}\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Rico live session, after a meeting",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/v1/roo/live",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"v1",
+										"roo",
+										"live"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"idempotencyKey\": \"{{$guid}}\",\n    \"tripId\": \"{{tripId}}\",\n    \"mode\": \"debrief\",\n    \"meetingTaskId\": \"{{taskId}}\"\n}",
 									"options": {
 										"raw": {
 											"language": "json"

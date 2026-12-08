@@ -36,8 +36,8 @@ export function useRicoMoneyNudge(book: ExpenseBook | undefined) {
   useEffect(() => {
     if (!ricoKeepsMoney || !book || !money) return
     const s = getState()
-    // Not over something he's already saying, and not when he's put away.
-    if (s.ricoBubble || s.rooChat || !s.ricoRoams) return
+    // Not over something he's already saying, not when he's put away, and not in a meeting (it waits for the next look).
+    if (s.ricoBubble || s.rooChat || !s.ricoRoams || s.meeting) return
     const nudge = money.moneyNudge(book, seen())
     if (!nudge) return
     remember(nudge.key)

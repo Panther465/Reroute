@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation as useRouterLocation, useNavigate } from 'react-router'
 import { useAiHelperEnabled, useBookings, useBookingsEnabled, useCurrentTripId, useDay, useTrip } from '@/api/queries'
 import type { Booking, Task, Trip } from '@/api/types'
+import { DebriefCard, InMeetingCard } from '@/components/MeetingCard'
 import { NextCard } from '@/components/NextCard'
 import { LazyMap } from '@/components/LazyMap'
 import { useOwnPlacesOnMap } from '@/components/OwnPlacesOnMap'
@@ -208,6 +209,9 @@ export default function Today() {
   const autoBanner = useStore((s) => s.autoBanner)
   const leaveNow = useStore((s) => s.leaveNow)
   const startedTo = useStore((s) => s.started)
+  // In a meeting: until when, in place of the next leave-by. Just out of one: how did it go?
+  const meeting = useStore((s) => (s.meeting?.tripId === trip?.tripId ? s.meeting : null))
+  const debrief = useStore((s) => (s.debrief?.tripId === trip?.tripId ? s.debrief : null))
   const queued = useQueued(current.tripId ?? undefined)
   const online = useOnline()
   const desktop = useIsDesktop()
@@ -764,7 +768,8 @@ export default function Today() {
           {header}
           <div className="mt-5 flex flex-col gap-4">
             {banners}
-            <NextCard view={view} clock={clock} guide={guide} miniMap={miniMap} />
+            {debrief && !meeting && <DebriefCard meeting={debrief} />}
+            {meeting ? <InMeetingCard meeting={meeting} view={view} clock={clock} /> : <NextCard view={view} clock={clock} guide={guide} miniMap={miniMap} />}
             <NotInPlan trip={trip} view={view} />
           </div>
           <div className="mt-8 flex-1">
@@ -810,7 +815,8 @@ export default function Today() {
         {header}
         <div className="mt-5 flex flex-col gap-4">
           {banners}
-          <NextCard view={view} clock={clock} guide={guide} miniMap={miniMap} />
+          {debrief && !meeting && <DebriefCard meeting={debrief} />}
+          {meeting ? <InMeetingCard meeting={meeting} view={view} clock={clock} /> : <NextCard view={view} clock={clock} guide={guide} miniMap={miniMap} />}
           <NotInPlan trip={trip} view={view} />
         </div>
         <div className="mt-8">

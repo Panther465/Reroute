@@ -20,6 +20,8 @@ export interface TaskView {
   state: Task['state']
   hoursUnknown: boolean
   day: string
+  /** A meeting with notes kept from it (lib/meeting.ts). */
+  notes?: true
 }
 
 export interface StopView {
@@ -124,6 +126,7 @@ export function toTaskView(t: Task, offset = '+05:30'): TaskView {
     state: t.state,
     hoursUnknown: t.hoursUnknown,
     day: t.day,
+    ...(t.notes ? { notes: true as const } : {}),
   }
 }
 

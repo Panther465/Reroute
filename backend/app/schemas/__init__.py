@@ -361,6 +361,47 @@ class WindowOut(Api):
     closes_at: str
 
 
+class ActionItemIn(Api):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+    done: bool = False
+
+
+class FollowUpIn(Api):
+    """A task scheduled from the meeting, in this trip."""
+
+    task_id: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class MeetingNotesIn(Api):
+    """What was said and agreed at a meeting. Saving replaces the notes the task had."""
+
+    summary: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+    action_items: Annotated[list[ActionItemIn], Field(max_length=12)] = []
+    follow_ups: Annotated[list[FollowUpIn], Field(max_length=12)] = []
+    #: How the traveller told it: out loud to Rico, in his chat, or on the debrief sheet.
+    source: Literal["voice", "chat", "sheet"] = "sheet"
+
+
+class ActionItemOut(Api):
+    text: str
+    done: bool
+
+
+class FollowUpOut(Api):
+    task_id: str
+    title: str
+
+
+class MeetingNotesOut(Api):
+    summary: str
+    action_items: list[ActionItemOut]
+    follow_ups: list[FollowUpOut]
+    source: Literal["voice", "chat", "sheet"]
+    #: By the trip's clock (the demo's included).
+    saved_at: datetime
+
+
 class TaskOut(Api):
     task_id: str
     trip_id: str
@@ -374,6 +415,8 @@ class TaskOut(Api):
     state: Literal["planned", "in_progress", "done", "skipped", "moved"]
     hours_unknown: bool
     day: date
+    #: Notes kept with the task: what was said and agreed at a meeting. Null until saved.
+    notes: MeetingNotesOut | None = None
 
 
 class TripPatch(Api):
@@ -1024,8 +1067,16 @@ class RooTurnIn(Api):
 class RooLiveIn(PostBody):
     #: The trip on screen, so Rico knows the day; none before the traveller has one.
     trip_id: str | None = None
-    #: "tourist" when the traveller is new in the city: Rico is their guide too.
-    mode: Literal["tourist"] | None = None
+    #: "tourist" when the traveller is new in the city: Rico is their guide too. "debrief" right after a meeting
+    #: (`meetingTaskId`): Rico asks how it went and schedules what was agreed.
+    mode: Literal["tourist", "debrief"] | None = None
+    meeting_task_id: Annotated[str, StringConstraints(min_length=1, max_length=40)] | None = None
+
+    @model_validator(mode="after")
+    def _meeting(self) -> RooLiveIn:
+        if self.mode == "debrief" and not (self.meeting_task_id and self.trip_id):
+            raise ValueError("A debrief names its trip and meeting (tripId, meetingTaskId)")
+        return self
 
 
 class RooLiveOut(Api):
@@ -1073,8 +1124,19 @@ class RooAgentIn(PostBody):
     #: The trip on screen; none before the traveller has one (Roo can start one).
     trip_id: str | None = None
     #: "tourist": the traveller is new in the city and Rico is their local guide, recommending places to see, eat
-    #: and do, then offering to plan the day. None: Rico looks after the day as usual.
-    mode: Literal["tourist"] | None = None
+    #: and do, then offering to plan the day. "debrief": they've just come out of a meeting (`meetingTaskId`) and tell
+    #: Rico what happened; his card keeps the notes with it and schedules what was agreed. None: Rico looks after the
+    #: day as usual.
+    mode: Literal["tourist", "debrief"] | None = None
+    meeting_task_id: Annotated[str, StringConstraints(min_length=1, max_length=40)] | None = None
+    #: How the traveller is telling Rico, kept with a debrief's notes.
+    source: Literal["voice", "chat", "sheet"] | None = None
+
+    @model_validator(mode="after")
+    def _meeting(self) -> RooAgentIn:
+        if self.mode == "debrief" and not (self.meeting_task_id and self.trip_id):
+            raise ValueError("A debrief names its trip and meeting (tripId, meetingTaskId)")
+        return self
 
 
 class RooStepOut(Api):

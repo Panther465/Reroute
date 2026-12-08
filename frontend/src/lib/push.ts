@@ -170,7 +170,7 @@ export async function showPushed(alert: { kind: string; body: string; tag: strin
     if (seenAlert(alert.tripId ?? '', alert.tag, `${alert.reason}|${alert.leaveBy}`)) return
     const { ricoBubble } = await import('./ricoAlerts')
     const bubble = ricoBubble(alert)
-    if (bubble) setState({ ricoBubble: bubble })
+    if (bubble && !getState().meeting) setState({ ricoBubble: bubble })
   } else if (alert.kind === 'leave_now') {
     // Already shown from the live stream: a banner the traveller dismissed stays dismissed.
     if (seenAlert(alert.tripId ?? '', alert.tag, alert.body)) return

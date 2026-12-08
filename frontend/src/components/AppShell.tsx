@@ -14,13 +14,15 @@ import { canNotify, useLive } from '@/lib/live'
 import { syncPush } from '@/lib/push'
 import { unlockAudioOnFirstTouch } from '@/lib/alerts'
 import { useDayAlerts } from '@/lib/dayAlerts'
+import { useDebriefOffer } from '@/lib/debriefOffer'
+import { useMeetingWatch, type Meeting } from '@/lib/meeting'
 import { resumeTracking } from '@/lib/location'
 import { useSessionStatus } from '@/lib/session'
 import { T } from '@/lib/i18n'
 import { getState, setState, useAnnouncement, useStore } from '@/lib/store'
 import { LateContext } from '@/lib/late'
 import { connectAllOnce } from '@/lib/partners'
-import { hasRico, RicoPal, RicoVoice, Roo, RooAvatar, RooChat } from '@/lib/rico'
+import { hasRico, MeetingDebrief, RicoPal, RicoVoice, Roo, RooAvatar, RooChat } from '@/lib/rico'
 import { localMinutes } from '@/lib/timeline'
 
 // Loaded the first time they're needed, so the shell stays small (Rico's pieces too: lib/rico.tsx).
@@ -218,6 +220,15 @@ export default function AppShell() {
 
   useLive(current.tripId, session === 'signedIn' && online)
   useDayAlerts(trip.data, clock)
+  // In a meeting the app keeps quiet; just out of one, Today and Rico ask how it went.
+  useMeetingWatch(trip.data, clock)
+  useDebriefOffer(location.pathname === '/', voiceChat)
+  const debriefOpen = useStore((s) => s.debriefOpen)
+  // The sheet keeps its meeting while it animates closed.
+  const [debriefShown, setDebriefShown] = useState<Meeting | null>(null)
+  useEffect(() => {
+    if (debriefOpen) setDebriefShown(debriefOpen)
+  }, [debriefOpen])
   // "I've left" belongs to the moment it was said: a reset (the trip clock going back) or a new day clears it.
   const started = useStore((s) => s.started)
   useEffect(() => {
@@ -339,6 +350,17 @@ export default function AppShell() {
                   clock={clock ?? null}
                   // Shrunk to his bar, Rico sits above the tab bar, or at the bottom of a screen without one.
                   bottom={desktop ? '16px' : pushed ? 'calc(8px + env(safe-area-inset-bottom))' : 'calc(72px + env(safe-area-inset-bottom))'}
+                />
+              </Suspense>
+            )}
+            {debriefShown && trip.data && debriefShown.tripId === trip.data.tripId && (
+              <Suspense fallback={null}>
+                <MeetingDebrief
+                  trip={trip.data}
+                  clock={clock ?? null}
+                  meeting={debriefShown}
+                  open={!!debriefOpen}
+                  onOpenChange={(open: boolean) => !open && setState({ debriefOpen: null })}
                 />
               </Suspense>
             )}

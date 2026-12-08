@@ -1,7 +1,7 @@
 // What the traveller does, end to end: call the API, refresh the trip, run the choreography, toast.
 import { api, ApiError, getAccessToken, newKey, onAnswered } from '@/api/client'
 import { keys, queryClient, waitForJob } from '@/api/queries'
-import type { AcceptIn, Body, CheckinResult, JobAccepted, Plan, TaskAdded, TaskEdit, TaskIn, TaskPatch, Trip } from '@/api/types'
+import type { AcceptIn, Body, CheckinResult, JobAccepted, MeetingNotesIn, Plan, Task, TaskAdded, TaskEdit, TaskIn, TaskPatch, Trip } from '@/api/types'
 import { hhmm } from './format'
 import { enqueue, flush, queued, type QueuedCheckin } from './offlineQueue'
 import { announce, dismissToast, getState, playChange, setState, showToast } from './store'
@@ -251,6 +251,28 @@ export async function addTask(tripId: string, body: Body<TaskIn>, idempotencyKey
   if (!task.jobId) return { task, outcome: 'saved' as EditOutcome }
   opts.onReplanning?.()
   return { task, outcome: await waitReplan(tripId, task.jobId) }
+}
+
+/**
+ * Keep notes with a task (what was said and agreed at a meeting): they replace the ones it had, and nothing re-plans.
+ * The trip in the cache gets the task as saved.
+ */
+export async function saveNotes(tripId: string, taskId: string, notes: MeetingNotesIn): Promise<Task> {
+  const task = await api.put<Task>(`/v1/trips/${tripId}/tasks/${taskId}/notes`, notes)
+  putTask(tripId, task)
+  return task
+}
+
+/** Remove a task's notes. */
+export async function removeNotes(tripId: string, taskId: string): Promise<void> {
+  await api.delete(`/v1/trips/${tripId}/tasks/${taskId}/notes`)
+  const trip = queryClient.getQueryData<Trip>(keys.trip(tripId))
+  const task = trip?.tasks.find((t) => t.taskId === taskId)
+  if (task) putTask(tripId, { ...task, notes: null })
+}
+
+function putTask(tripId: string, task: Task) {
+  queryClient.setQueryData<Trip>(keys.trip(tripId), (trip) => (trip ? { ...trip, tasks: trip.tasks.map((t) => (t.taskId === task.taskId ? task : t)) } : trip))
 }
 
 /** Move a task to another day of the trip; today re-plans without it, and the change plays. */

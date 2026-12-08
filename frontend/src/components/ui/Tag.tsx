@@ -1,4 +1,4 @@
-import { CircleQuestionMark, Clock, Pin, Ruler, ShieldCheck, ShieldQuestionMark, type LucideIcon } from 'lucide-react'
+import { CircleQuestionMark, Clock, NotebookText, Pin, Ruler, ShieldCheck, ShieldQuestionMark, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { duration } from '@/lib/format'
 import { T } from '@/lib/i18n'
@@ -50,6 +50,15 @@ export function HoursUnknownTag() {
   return (
     <Tag tone="grey-outline" icon={tagIcon(CircleQuestionMark)}>
       Hours not known
+    </Tag>
+  )
+}
+
+/** A meeting with notes kept from it. */
+export function NotesTag() {
+  return (
+    <Tag tone="green-outline" icon={tagIcon(NotebookText)}>
+      Notes
     </Tag>
   )
 }

@@ -39,6 +39,7 @@ from app.schemas import (
     DemoClockIn,
     JobAccepted,
     JobOut,
+    MeetingNotesIn,
     Page,
     PlanInsightOut,
     PlanOut,
@@ -57,7 +58,7 @@ from app.schemas import (
     TripPatch,
     TripSummaryOut,
 )
-from app.services import leg_paths, loop, plan_store
+from app.services import leg_paths, loop, meetings, plan_store
 from app.services.day import trip_day
 from app.services.places import best_place, can_see, release
 from app.services.views import options_out, place_out, summary_out, task_out, trip_out, trip_summary_out
@@ -324,9 +325,47 @@ def delete_task(task_id: str, trip: OwnedTrip, db: Db) -> Response:
     db.delete(task)
     db.flush()
     release(db, left)
+    # A meeting that scheduled it no longer lists it as a follow-up.
+    meetings.forget_follow_up(db, trip.trip_id, task_id)
     db.commit()
     if in_plan:
         get_queue().enqueue(jobs.plan_trip, trip.trip_id, "edited")
+    return Response(status_code=204)
+
+
+# ---------- meeting notes ----------
+
+
+def _task_of(db, trip: Trip, task_id: str) -> Task:
+    task = db.get(Task, task_id)
+    if task is None or task.trip_id != trip.trip_id:
+        raise ApiError(404, "Task not found.")
+    return task
+
+
+@router.put(
+    "/trips/{trip_id}/tasks/{task_id}/notes",
+    response_model=TaskOut,
+    response_model_by_alias=True,
+    summary="Keep notes with a task: what was said and agreed at a meeting, and what was scheduled from it",
+)
+def save_notes(task_id: str, body: MeetingNotesIn, trip: OwnedTrip, db: Db) -> TaskOut:
+    task = _task_of(db, trip, task_id)
+    mine = set(db.scalars(select(Task.task_id).where(Task.trip_id == trip.trip_id)))
+    if any(f.task_id not in mine for f in body.follow_ups):
+        raise ApiError(422, "A follow-up must be a task of this trip.", code="VALIDATION_ERROR")
+    # Notes are a record, not a plan: saving them re-plans nothing, done tasks included.
+    task.notes = {**body.model_dump(mode="json", by_alias=True), "savedAt": now_for(trip.trip_id).isoformat()}
+    db.commit()
+    db.refresh(task)
+    return task_out(task)
+
+
+@router.delete("/trips/{trip_id}/tasks/{task_id}/notes", status_code=204, summary="Remove a task's notes")
+def delete_notes(task_id: str, trip: OwnedTrip, db: Db) -> Response:
+    task = _task_of(db, trip, task_id)
+    task.notes = None
+    db.commit()
     return Response(status_code=204)
 
 

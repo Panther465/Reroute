@@ -1,6 +1,7 @@
 // Local UI state (useSyncExternalStore). Trip data lives on the server and in the persisted query
 // cache; this store only holds preferences and transient UI: toasts, the reroute choreography, banners.
 import { useSyncExternalStore } from 'react'
+import type { Meeting } from './meeting'
 import { diffDays, type ChangeSet, type DayView } from './timeline'
 
 export type Theme = 'system' | 'light' | 'dark'
@@ -79,21 +80,33 @@ export interface UiState {
   rooChatSay: string | null
   /** What the traveller asks Rico when the chat next opens, from a button on another screen ("Ask Rico"). */
   rooChatAsk: string | null
+  /** The meeting the traveller is in now (lib/meeting.ts): alerts that can wait come quietly, and Rico keeps quiet. */
+  meeting: Meeting | null
+  /** A meeting just over, with no notes kept yet: Today and Rico offer to hear how it went. */
+  debrief: Meeting | null
+  /** Debriefs the traveller said "Not now" to (`tripId:taskId`), on this phone. */
+  debriefsPutOff: string[]
+  /** The meeting debrief sheet is open, for this meeting. */
+  debriefOpen: Meeting | null
 }
 
 export interface RicoBubble {
   text: string
-  /** Each answer brings Rico up talking or in the chat, or sets "Hey Rico" up in Me (his offer). */
-  replies: { label: string; then: 'voice' | 'chat' | 'hey-rico'; say?: string }[]
+  /** Each answer brings Rico up talking or in the chat, sets "Hey Rico" up in Me (his offer), or opens the meeting
+   *  debrief sheet (after a meeting). */
+  replies: { label: string; then: 'voice' | 'chat' | 'hey-rico' | 'debrief'; say?: string }[]
   /** When it came up: a bubble left alone goes after a while. */
   at: number
+  /** How long it stays when nobody answers, if not the usual. */
+  ms?: number
 }
 
 export interface RicoVoiceRequest {
   /** A tap on Talk or on Rico, "Hey Rico", or one of his own nudges. */
   from: 'tap' | 'wake' | 'nudge'
-  /** "tourist": the traveller is new in the city, and Rico is their guide. */
-  mode?: 'tourist'
+  /** "tourist": the traveller is new in the city, and Rico is their guide. "debrief": just out of a meeting, Rico
+   *  asks how it went (he goes in that mode by himself while a debrief is due). */
+  mode?: 'tourist' | 'debrief'
   /** Something for Rico to start with (a nudge's words). */
   say?: string
   /** What was said in his bar over other apps, before it opened the app on what he's showing: he carries on. */
@@ -101,7 +114,7 @@ export interface RicoVoiceRequest {
 }
 
 const KEY = 'reroute:prefs:v2'
-const PERSISTED: (keyof UiState)[] = ['theme', 'lang', 'leaveAlerts', 'alerts', 'demo', 'roo', 'ricoRoams', 'ricoGuide', 'started', 'tripId', 'connections']
+const PERSISTED: (keyof UiState)[] = ['theme', 'lang', 'leaveAlerts', 'alerts', 'demo', 'roo', 'ricoRoams', 'ricoGuide', 'started', 'tripId', 'connections', 'debriefsPutOff']
 
 function defaults(): UiState {
   return {
@@ -126,6 +139,10 @@ function defaults(): UiState {
     ricoBubble: null,
     rooChatSay: null,
     rooChatAsk: null,
+    meeting: null,
+    debrief: null,
+    debriefsPutOff: [],
+    debriefOpen: null,
     optimisticDone: [],
     started: null,
     rooChat: false,

@@ -2506,6 +2506,141 @@
         }
       }
     },
+    "/v1/trips/{trip_id}/tasks/{task_id}/notes": {
+      "put": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Keep notes with a task: what was said and agreed at a meeting, and what was scheduled from it",
+        "operationId": "save_notes_v1_trips__trip_id__tasks__task_id__notes_put",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "trip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trip Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingNotesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Remove a task's notes",
+        "operationId": "delete_notes_v1_trips__trip_id__tasks__task_id__notes_delete",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "trip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trip Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/trips/{trip_id}/plans": {
       "post": {
         "tags": [
@@ -5769,6 +5904,44 @@
         ],
         "title": "AcceptIn"
       },
+      "ActionItemIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ActionItemIn"
+      },
+      "ActionItemOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "done"
+        ],
+        "title": "ActionItemOut"
+      },
       "ActivateIn": {
         "properties": {
           "idempotencyKey": {
@@ -7912,6 +8085,47 @@
         ],
         "title": "FlightOptionOut"
       },
+      "FollowUpIn": {
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Taskid"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "taskId",
+          "title"
+        ],
+        "title": "FollowUpIn",
+        "description": "A task scheduled from the meeting, in this trip."
+      },
+      "FollowUpOut": {
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "title": "Taskid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "taskId",
+          "title"
+        ],
+        "title": "FollowUpOut"
+      },
       "ForgotPasswordIn": {
         "properties": {
           "email": {
@@ -8524,6 +8738,95 @@
         ],
         "title": "MapTilesOut",
         "description": "The map the app draws under its routes: Google's roadmap (with a Google Maps key), else OpenStreetMap's."
+      },
+      "MeetingNotesIn": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "actionItems": {
+            "items": {
+              "$ref": "#/components/schemas/ActionItemIn"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Actionitems",
+            "default": []
+          },
+          "followUps": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpIn"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Followups",
+            "default": []
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "chat",
+              "sheet"
+            ],
+            "title": "Source",
+            "default": "sheet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary"
+        ],
+        "title": "MeetingNotesIn",
+        "description": "What was said and agreed at a meeting. Saving replaces the notes the task had."
+      },
+      "MeetingNotesOut": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "actionItems": {
+            "items": {
+              "$ref": "#/components/schemas/ActionItemOut"
+            },
+            "type": "array",
+            "title": "Actionitems"
+          },
+          "followUps": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpOut"
+            },
+            "type": "array",
+            "title": "Followups"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "chat",
+              "sheet"
+            ],
+            "title": "Source"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Savedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "actionItems",
+          "followUps",
+          "source",
+          "savedAt"
+        ],
+        "title": "MeetingNotesOut"
       },
       "MovedOut": {
         "properties": {
@@ -9969,13 +10272,45 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "tourist"
+                "enum": [
+                  "tourist",
+                  "debrief"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Mode"
+          },
+          "meetingTaskId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meetingtaskid"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "voice",
+                  "chat",
+                  "sheet"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
           }
         },
         "type": "object",
@@ -10121,13 +10456,29 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "tourist"
+                "enum": [
+                  "tourist",
+                  "debrief"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Mode"
+          },
+          "meetingTaskId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meetingtaskid"
           }
         },
         "type": "object",
@@ -11272,6 +11623,16 @@
             "format": "date",
             "title": "Day"
           },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingNotesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "jobId": {
             "anyOf": [
               {
@@ -11565,6 +11926,16 @@
             "type": "string",
             "format": "date",
             "title": "Day"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingNotesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -167,6 +167,26 @@ reroute = [
     req("Trip with active plan and log", "GET", "/v1/trips/trip-001", tests=["pm.test('v2 active', () => pm.expect(pm.response.json().activePlan.version).to.eql(2));"]),
     req("Undo: make version 1 active", "POST", "/v1/trips/trip-001/plans/1/activate", data={"idempotencyKey": KEY}, tests=["pm.test('v1 back', () => pm.expect(pm.response.json().version).to.eql(1));"]),
     req(
+        "Keep notes from the meeting",
+        "PUT",
+        "/v1/trips/trip-001/tasks/task-meet/notes",
+        data={"summary": "They liked the plan and want a follow-up tomorrow.", "actionItems": [{"text": "Email them the proposal, by tonight"}], "source": "sheet"},
+        tests=[
+            "const n = pm.response.json().notes;",
+            "pm.test('kept with the meeting', () => { pm.expect(n.actionItems).to.eql([{text: 'Email them the proposal, by tonight', done: false}]); pm.expect(n.followUps).to.eql([]); pm.expect(n.savedAt).to.be.a('string'); });",
+        ],
+        example={"taskId": "task-meet", "title": "Meeting", "state": "planned", "notes": {"summary": "They liked the plan and want a follow-up tomorrow.", "actionItems": [{"text": "Email them the proposal, by tonight", "done": False}], "followUps": [], "source": "sheet", "savedAt": "2026-10-14T11:00:00+05:30"}},
+    ),
+    req(
+        "A follow-up must be a task of the trip",
+        "PUT",
+        "/v1/trips/trip-001/tasks/task-meet/notes",
+        data={"summary": "Follow-up booked.", "followUps": [{"taskId": "task-elsewhere", "title": "Somewhere else"}]},
+        status=422,
+    ),
+    req("The notes come with the trip", "GET", "/v1/trips/trip-001", tests=["pm.test('notes on the meeting', () => pm.expect(pm.response.json().tasks.find(t => t.taskId === 'task-meet').notes.summary).to.include('follow-up'));"]),
+    req("Remove the notes", "DELETE", "/v1/trips/trip-001/tasks/task-meet/notes", status=204),
+    req(
         "Create a share link",
         "POST",
         "/v1/trips/trip-001/share-links",
