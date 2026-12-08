@@ -31,7 +31,7 @@ POST /v1/trips/trip-001/plans/1/activate   {"idempotencyKey": "undo-001"}       
 GET  /v1/trips/trip-001/summary                                                   → ₹560, 2 h 50 min, rerouted once
 ```
 
-A check-in's `result` is `on_time`, `shifted` (the new plan is included), `options` (with `optionSetId`: send it back when accepting), `no_feasible_plan` (with `blocked`), `recorded`, or `pending` (202, with `jobId`; the outcome also arrives live). A skip is always saved: when what's left of the day no longer fits, the answer is 200 `no_feasible_plan`, not an error. While options wait, the 5-minute check keeps the same set (and `optionSetId`) unless the choices themselves changed. If another run is still updating the trip, a check-in, accept or Undo answers 409 `BUSY`; try again.
+A check-in's `result` is `on_time`, `shifted` (the new plan is included), `options` (with `optionSetId`: send it back when accepting), `no_feasible_plan` (with `blocked`), `recorded`, or `pending` (202, with `jobId`; the outcome also arrives live). A skip is always saved: when what's left of the day no longer fits, the answer is 200 `no_feasible_plan`, not an error. While options wait, the 5-minute check keeps the same set (and `optionSetId`) unless the choices themselves changed. If another run is still updating the trip, a check-in, accept or Undo answers 409 `BUSY`; try again. Marking done a task that is done already (from another phone, say) is 409 `ALREADY_DONE`.
 
 Adding, editing or removing a task on a day that already has a plan re-plans that day (trigger `edited`). `POST /v1/trips/:id/tasks` and `PATCH …/tasks/:taskId` return the re-plan's `jobId` to poll. When adding several tasks at once, pass `?replan=false` on all but the last so the day re-plans once.
 

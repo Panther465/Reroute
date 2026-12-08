@@ -49,6 +49,16 @@ const BookingSheet = lazy(() => import('./BookingSheets').then((m) => ({ default
 const AiPlannerSheet = lazy(() => import('./AiPlannerSheet').then((m) => ({ default: m.AiPlannerSheet })))
 const TripSwitcher = lazy(() => import('@/components/TripSwitcher').then((m) => ({ default: m.TripSwitcher })))
 
+// A double tap on the bottom button presses it once: the first tap can change what the button is ("Mark done" becomes
+// "I've left"), and the second mustn't press that.
+let lastPrimaryTap = 0
+const once = (fn: () => void) => () => {
+  const now = Date.now()
+  if (now - lastPrimaryTap < 700) return
+  lastPrimaryTap = now
+  fn()
+}
+
 /** True from the first time `open` is true: a lazy sheet mounts then and stays, so it can animate closed. */
 function useLoadedOnce(open: boolean) {
   const [loaded, setLoaded] = useState(open)
@@ -136,8 +146,7 @@ function NotInPlan({ trip, view }: { trip: Trip; view: DayView }) {
     if (!nextDay) return
     setMoving(taskId)
     try {
-      await moveTaskToDay(tripId, taskId, nextDay, view)
-      showToast({ title: `The ${lowerFirst(title)} moved to ${weekday(nextDay)}.` })
+      await moveTaskToDay(tripId, taskId, nextDay, view, title)
     } catch (err) {
       showToast({ title: err instanceof ApiError ? err.message : "Couldn't move it. Try again." })
     } finally {
@@ -610,11 +619,11 @@ export default function Today() {
   const doneName = target ? tl('the {task}', { task: lowerFirst(target.title) }) : null
 
   const primary = leaving ? (
-    <Button variant="primary" onClick={leave} icon={<Navigation size={20} strokeWidth={1.75} aria-hidden="true" />}>
+    <Button variant="primary" onClick={once(leave)} icon={<Navigation size={20} strokeWidth={1.75} aria-hidden="true" />}>
       <T k="I've left" />
     </Button>
   ) : target ? (
-    <Button variant="primary" onClick={doCheckIn} icon={<CircleCheck size={20} strokeWidth={1.75} aria-hidden="true" />}>
+    <Button variant="primary" onClick={once(doCheckIn)} icon={<CircleCheck size={20} strokeWidth={1.75} aria-hidden="true" />}>
       <T k="Mark done" />
       <span className="sr-only" lang={doneName?.lang}>
         : {doneName?.text}

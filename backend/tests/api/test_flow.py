@@ -195,6 +195,16 @@ def test_check_in_done_moves_now_to_the_next_leg(client):
     assert trip["day"] == date(2026, 10, 14).isoformat()
 
 
+def test_marking_done_a_task_done_already_says_so_in_its_own_code(client):
+    # A check-in saved offline that goes out after the task was marked done elsewhere: the phone counts it as synced.
+    plan_v1(client)
+    clock(client, "11:00")
+    assert client.post("/v1/trips/trip-001/checkins", json={"taskId": "task-meet", "kind": "done", "idempotencyKey": key()}).status_code == 200
+    again = client.post("/v1/trips/trip-001/checkins", json={"taskId": "task-meet", "kind": "done", "idempotencyKey": key()})
+    assert again.status_code == 409
+    assert again.json()["error"]["code"] == "ALREADY_DONE"
+
+
 def checkin(c, task_id: str, kind: str):
     res = c.post("/v1/trips/trip-001/checkins", json={"taskId": task_id, "kind": kind, "idempotencyKey": key()})
     assert res.status_code == 200, res.text

@@ -1,12 +1,12 @@
 // What the traveller does, end to end: call the API, refresh the trip, run the choreography, toast.
 import { api, ApiError, getAccessToken, newKey, onAnswered } from '@/api/client'
-import { keys, queryClient, waitForJob } from '@/api/queries'
+import { keys, queryClient, SLOW_PLAN, waitForJob } from '@/api/queries'
 import type { AcceptIn, Body, CheckinResult, JobAccepted, MeetingNotesIn, Plan, Task, TaskAdded, TaskEdit, TaskIn, TaskPatch, Trip } from '@/api/types'
-import { hhmm } from './format'
+import { hhmm, lowerFirst } from './format'
 import { enqueue, flush, queued, type QueuedCheckin } from './offlineQueue'
 import { announce, dismissToast, getState, playChange, setState, showToast } from './store'
 import { keyIsSpent } from './submitKey'
-import { buildDay, type DayView } from './timeline'
+import { buildDay, weekday, type DayView } from './timeline'
 
 /** Fetch the trip now and put it in the cache. */
 export async function refetchTrip(tripId: string): Promise<Trip> {
@@ -35,6 +35,15 @@ function sendCheckin(item: QueuedCheckin) {
   return api.post<CheckinResult>(`/v1/trips/${item.tripId}/checkins`, { taskId: item.taskId, kind: item.kind, delayMin: item.delayMin }, { idempotencyKey: item.idempotencyKey })
 }
 
+/** A queued check-in going out later: a task found done already (from another phone, say) is what it wanted. */
+async function sendQueuedCheckin(item: QueuedCheckin) {
+  try {
+    await sendCheckin(item)
+  } catch (err) {
+    if (!(err instanceof ApiError && err.code === 'ALREADY_DONE' && item.kind === 'done')) throw err
+  }
+}
+
 const addOptimistic = (taskIds: string[]) => setState((s) => ({ optimisticDone: [...new Set([...s.optimisticDone, ...taskIds])] }))
 const dropOptimistic = (taskIds: string[]) => setState((s) => ({ optimisticDone: s.optimisticDone.filter((id) => !taskIds.includes(id)) }))
 
@@ -57,7 +66,8 @@ const pending = new Map<string, PendingCheckin>()
  */
 export function checkIn(tripId: string, view: DayView, clock: number, taskId?: string) {
   const task = taskId ? (view.stops.find((s) => s.task?.taskId === taskId)?.task ?? null) : view.checkInTask
-  if (!task) return
+  // Marked done already, and not yet sent (a double tap, or a closing sheet's button): once is enough.
+  if (!task || getState().optimisticDone.includes(task.taskId)) return
   const item: QueuedCheckin = { tripId, taskId: task.taskId, kind: 'done', idempotencyKey: newKey('chk'), queuedAt: Date.now() }
   addOptimistic([task.taskId])
   // A check-in moves the day on: the automatic-shift banner has done its job.
@@ -130,6 +140,10 @@ export async function commitCheckin(key: string) {
 }
 
 let flushing: Promise<void> | null = null
+/** After a send that couldn't go (a rate limit, a server error), the next one waits: 5 s, 10 s… up to a minute. */
+let flushFails = 0
+let flushAfter = 0
+export const flushWait = (fails: number) => Math.min(60_000, 5000 * 2 ** Math.max(0, fails - 1))
 
 /** Send check-ins saved while offline. Calls that overlap share one send, and its toast. */
 export function flushQueue(tripId: string | null): Promise<void> {
@@ -140,10 +154,11 @@ export function flushQueue(tripId: string | null): Promise<void> {
 }
 
 // A check-in that timed out is queued while the phone still counts as online, so no change of connection would send
-// it: the queue also goes out after any request the server answers (the trip's own refresh comes every minute).
+// it: the queue also goes out after any request the server answers (the trip's own refresh comes every minute), not
+// sooner than the wait after one that couldn't go.
 onAnswered(() => {
   const first = queued()[0]
-  if (first && getAccessToken()) void flushQueue(first.tripId)
+  if (first && getAccessToken() && Date.now() >= flushAfter) void flushQueue(first.tripId)
 })
 
 async function sendQueued(tripId: string | null) {
@@ -152,10 +167,14 @@ async function sendQueued(tripId: string | null) {
   if (!waiting.length) return
   addOptimistic(waiting)
   try {
-    const { sent, dropped } = await flush(sendCheckin)
+    const { sent, dropped, refused, stopped } = await flush(sendQueuedCheckin)
+    flushFails = stopped ? flushFails + 1 : 0
+    flushAfter = stopped ? Date.now() + flushWait(flushFails) : 0
     if (sent || dropped) {
       if (tripId) await refetchTrip(tripId).catch(() => undefined)
       if (sent) showToast({ title: sent === 1 ? 'Your check-in is synced.' : `${sent} check-ins are synced.` })
+      // Refused for good when it went out: say so, or the traveller would think it was saved.
+      if (dropped) showToast({ title: dropped === 1 ? `A check-in from earlier wasn’t saved: ${refused[0]}` : `${dropped} check-ins from earlier weren’t saved. Check your day.` })
     }
   } finally {
     dropOptimistic(waiting)
@@ -191,6 +210,26 @@ export async function playSaved(tripId: string, play: () => Promise<unknown>): P
 export async function skipTask(tripId: string, taskId: string, before: DayView | null): Promise<Shown> {
   await sendSkip(tripId, taskId)
   return playSaved(tripId, () => applyServerChange(tripId, before, { kind: 'reroute', toast: SKIP_TOAST, undo: true }))
+}
+
+export type DelaySettled = { kind: 'options' | 'shifted' | 'same' | 'slow' } | { kind: 'failed'; message: string }
+
+/**
+ * A delay the server was still re-planning for when it answered (202 "pending"): wait for that job, up to a minute,
+ * and say what came of it. Options arrive on the trip (reloaded here); "slow" is no answer in time (or no signal).
+ */
+export async function settleDelay(tripId: string, jobId: string, version: number | null): Promise<DelaySettled> {
+  let job
+  try {
+    job = await waitForJob(jobId, 60_000)
+  } catch {
+    return { kind: 'slow' }
+  }
+  if (job.status === 'failed' || job.error) return { kind: 'failed', message: job.error ?? "Couldn't update your times. Try again." }
+  const trip = await refetchTrip(tripId).catch(() => null)
+  if (!trip) return { kind: 'slow' }
+  if (trip.openOptions) return { kind: 'options' }
+  return { kind: job.planVersion != null && job.planVersion !== version ? 'shifted' : 'same' }
 }
 
 /** Report a delay. The sheet decides what to show from the result. */
@@ -276,14 +315,22 @@ function putTask(tripId: string, task: Task) {
 }
 
 /** Move a task to another day of the trip; today re-plans without it, and the change plays. */
-export function moveTaskToDay(tripId: string, taskId: string, day: string, before: DayView | null): Promise<Shown> {
-  return editTask(tripId, taskId, { day }, before)
+export async function moveTaskToDay(tripId: string, taskId: string, day: string, before: DayView | null, title: string): Promise<Shown> {
+  // One toast says it: the move, in place of the re-plan's own.
+  const said = `The ${lowerFirst(title)} moved to ${weekday(day)}.`
+  const shown = await editTask(tripId, taskId, { day }, before, said)
+  // Not played (the day couldn't be loaded after it): the move stands all the same.
+  if (shown === 'saved') showToast({ title: said })
+  return shown
 }
 
-/** Change part of a task (its length, its start time, its day), wait for the re-plan, and play the change. */
-export async function editTask(tripId: string, taskId: string, patch: TaskPatch, before: DayView | null): Promise<Shown> {
+/**
+ * Change part of a task (its length, its start time, its day), wait for the re-plan, and play the change. `said`: the
+ * toast that tells it, in place of the usual one.
+ */
+export async function editTask(tripId: string, taskId: string, patch: TaskPatch, before: DayView | null, said?: string): Promise<Shown> {
   const res = await api.patch<TaskEdit>(`/v1/trips/${tripId}/tasks/${taskId}`, patch)
-  return playSaved(tripId, async () => playTaskEdit(tripId, before, res.jobId ? await waitReplan(tripId, res.jobId) : 'saved'))
+  return playSaved(tripId, async () => playTaskEdit(tripId, before, res.jobId ? await waitReplan(tripId, res.jobId) : 'saved', said))
 }
 
 /** Plan today again from where the traveller is, and play the change on the timeline. */
@@ -308,14 +355,18 @@ async function waitReplan(tripId: string, jobId: string): Promise<EditOutcome> {
   return 'replanned'
 }
 
-/** Play a saved task edit on the timeline, once the form has closed. */
-export async function playTaskEdit(tripId: string, before: DayView | null, outcome: EditOutcome) {
+/** Play a saved task edit on the timeline, once the form has closed. `said`: its toast, in place of the usual one. */
+export async function playTaskEdit(tripId: string, before: DayView | null, outcome: EditOutcome, said?: string) {
   if (outcome === 'pending') {
     void queryClient.invalidateQueries({ queryKey: keys.trip(tripId) })
-    showToast({ title: 'Planning is taking longer than usual. Your timeline updates when it finishes.' })
+    showToast({ title: said ? `${said} ${SLOW_PLAN}` : SLOW_PLAN })
     return
   }
-  await applyServerChange(tripId, before, outcome === 'replanned' ? { kind: 'reroute', toast: 'Day rerouted. Your times are updated.', undo: true } : { kind: 'checkin', toast: 'Task saved.' })
+  await applyServerChange(
+    tripId,
+    before,
+    outcome === 'replanned' ? { kind: 'reroute', toast: said ?? 'Day rerouted. Your times are updated.', undo: true } : { kind: 'checkin', toast: said ?? 'Task saved.' },
+  )
 }
 
 /** After a sheet closed on a change the server made: show it, or say it couldn't be loaded. */

@@ -44,16 +44,24 @@ export function useOnline() {
  */
 export function useTripClock(serverNow: number | null, fetchedAt: number, simulated: boolean): number | null {
   const elapsed = () => (simulated || !fetchedAt ? 0 : Math.max(0, Math.floor((Date.now() - fetchedAt) / 60_000)))
-  const [offset, setOffset] = useState(elapsed)
+  // The minutes since `now` are counted on every render, so a refetch never pairs a new `now` with the old count (a
+  // frame 45 minutes ahead after the app slept, and a "Time to leave" too early). The timer, and coming back to the app,
+  // only make it render again when a minute has passed.
+  const [, setSeen] = useState(elapsed)
   useEffect(() => {
-    setOffset(elapsed())
     if (serverNow === null || simulated) return
-    const id = setInterval(() => setOffset(elapsed()), 30_000)
-    return () => clearInterval(id)
+    const look = () => setSeen(elapsed())
+    const back = () => document.visibilityState !== 'hidden' && look()
+    const id = setInterval(look, 30_000)
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', back)
+    }
     // elapsed reads only these inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverNow, fetchedAt, simulated])
-  return serverNow === null ? null : serverNow + offset
+  return serverNow === null ? null : serverNow + elapsed()
 }
 
 export type StatusKind = 'on_time' | 'behind' | 'rerouted' | 'offline' | 'blocked'

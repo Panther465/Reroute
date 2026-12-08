@@ -1,14 +1,14 @@
 import { CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, newKey } from '@/api/client'
-import { useDay } from '@/api/queries'
+import { SLOW_PLAN, useDay } from '@/api/queries'
 import type { CheckinResult, Option, Task, Trip } from '@/api/types'
 import { OptionCards, type OptionCardData } from '@/components/OptionCard'
 import { Button } from '@/components/ui/Button'
 import { ChipGroup } from '@/components/ui/Choice'
 import { Field } from '@/components/ui/Field'
 import { Sheet } from '@/components/ui/Sheet'
-import { acceptOption, applyServerChange, isOptionsChanged, playLater, playTaskEdit, refetchTrip, reportDelay, saveTaskEdit, sendSkip, SKIP_TOAST } from '@/lib/actions'
+import { acceptOption, applyServerChange, isOptionsChanged, playLater, playTaskEdit, refetchTrip, reportDelay, saveTaskEdit, sendSkip, settleDelay, SKIP_TOAST } from '@/lib/actions'
 import { duration, hhmm, lowerFirst } from '@/lib/format'
 import { T, useTl } from '@/lib/i18n'
 import { setState, showToast } from '@/lib/store'
@@ -79,9 +79,12 @@ export function RunningLateSheet({
   // Start fresh only when the sheet opens. A refetch of the trip while it is open (the 60 s refresh,
   // a live event, the options arriving) must never throw the traveller back to the delay chips.
   const wasOpen = useRef(false)
+  // The re-plan a "still working" answer waits on (null: none).
+  const pendingJob = useRef<string | null>(null)
   useEffect(() => {
     const opening = open && !wasOpen.current
     wasOpen.current = open
+    if (!open) pendingJob.current = null
     if (!opening) return
     keysRef.current = { delay: newKey('late'), accept: newKey('acc'), skip: newKey('skip') }
     setError(undefined)
@@ -152,10 +155,33 @@ export function RunningLateSheet({
       setPhase({ kind: 'blocked', reason, task: blockedTask && blockedTask.state !== 'done' && blockedTask.state !== 'skipped' ? blockedTask : null })
     } else if (res.result === 'pending') {
       setPhase({ kind: 'pending' })
+      if (res.jobId) void settle(res.jobId, before, delay)
     } else {
       close()
       playLater(() => applyServerChange(tripId, before, { kind: 'checkin', toast: "You're still on time. Nothing changed." }))
     }
+  }
+
+  /**
+   * Still working on it: whatever the re-plan comes to, the sheet moves on (never "still working" for good). Options
+   * show here (the trip brings them); anything else closes it and plays the change, or says why it couldn't.
+   */
+  const settle = async (jobId: string, before: typeof view, delayMin: number) => {
+    const waiting = (pendingJob.current = jobId)
+    const out = await settleDelay(tripId, jobId, trip.activePlan?.version ?? null)
+    // Closed, opened again or sent again meanwhile: not this sheet's any more.
+    if (pendingJob.current !== waiting || !wasOpen.current) return
+    pendingJob.current = null
+    if (out.kind === 'options') return
+    if (out.kind === 'failed') {
+      setError(out.message)
+      setPhase({ kind: 'pick' })
+      return
+    }
+    close()
+    if (out.kind === 'slow') showToast({ title: SLOW_PLAN })
+    else if (out.kind === 'shifted') playLater(() => applyServerChange(tripId, before, { kind: 'reroute', toast: `Times updated. Your later stops moved ${delayMin} min.`, undo: true }))
+    else playLater(() => applyServerChange(tripId, before, { kind: 'checkin', toast: "You're still on time. Nothing changed." }))
   }
 
   const options = phase.kind === 'options' ? phase.options : []

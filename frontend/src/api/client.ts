@@ -54,15 +54,44 @@ const authListeners = new Set<(signedIn: boolean) => void>()
 
 /**
  * Whether the server answered lately. A weak connection can leave the browser "online" while
- * nothing gets through; the app then behaves as offline until a request succeeds again, or until
- * the phone has a new connection.
+ * nothing gets through; the app then behaves as offline until the server answers again (it asks on
+ * its own, see `probe`), or until the phone has a new connection.
  */
 let reachable = true
 const reachListeners = new Set<() => void>()
 function setReachable(value: boolean) {
   if (reachable === value) return
   reachable = value
+  clearTimeout(probeTimer)
+  probeTimer = undefined
+  probes = 0
+  if (!value) probeSoon()
   reachListeners.forEach((l) => l())
+}
+
+/**
+ * Out of reach, the app asks the server again on its own, a light call a few seconds apart (2, 4, 8, then every 15 s),
+ * so one failed request (a blip) doesn't leave the whole app offline until the trip next reloads, a minute later.
+ */
+export const PROBE_MS = [2000, 4000, 8000, 15_000]
+let probeTimer: ReturnType<typeof setTimeout> | undefined
+let probes = 0
+function probeSoon() {
+  if (probeTimer !== undefined || reachable || forcedOffline) return
+  probeTimer = setTimeout(() => void probe(), PROBE_MS[Math.min(probes, PROBE_MS.length - 1)])
+}
+async function probe() {
+  probeTimer = undefined
+  if (reachable || forcedOffline) return
+  probes++
+  try {
+    // Any answer at all (an error page too) means the server is in reach again: a refresh still owed goes now.
+    await fetch(`${BASE}/v1/healthz`, { credentials: 'omit', signal: withTimeout(undefined, 5000) })
+    setReachable(true)
+    refreshOwed()
+  } catch {
+    probeSoon()
+  }
 }
 // A new connection gets a fresh chance at once, and the next request that fails takes it away again. Without
 // this, check-ins saved offline waited for some other request to get through first, up to a minute later. A
@@ -73,7 +102,13 @@ if (typeof window !== 'undefined') {
     refreshOwed()
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refreshOwed()
+    if (document.visibilityState !== 'visible') return
+    refreshOwed()
+    // Back on screen while out of reach: ask now, not at the next turn of the timer.
+    if (!reachable && probeTimer !== undefined) {
+      clearTimeout(probeTimer)
+      void probe()
+    }
   })
 }
 export function isReachable() {

@@ -1,7 +1,7 @@
 // Check-ins made offline wait here with their idempotency keys and go out when the phone is back
 // online. Idempotency makes the retry safe: the server answers a repeated key with the first result.
 import { useSyncExternalStore } from 'react'
-import { isSignedOutError } from '@/api/client'
+import { ApiError, isSignedOutError } from '@/api/client'
 import { keyIsSpent } from '@/lib/submitKey'
 
 export interface QueuedCheckin {
@@ -56,35 +56,48 @@ export function useQueued(tripId?: string) {
   ).filter((q) => !tripId || q.tripId === tripId)
 }
 
+export interface Flushed {
+  sent: number
+  /** Refused for good by the server, in its words (`refused`): taken off the queue. */
+  dropped: number
+  refused: string[]
+  /** One couldn't go yet (no connection, a rate limit, a 5xx…): it and the ones after it wait. */
+  stopped: boolean
+}
+
 /**
  * Send queued check-ins in order. Stops at the first one that can't go yet and keeps the rest: no
  * connection, signed out, a rate limit, a 5xx, or "already being processed". A check-in the server
  * answered for good (a 4xx it keeps under the key, like a task that no longer exists) is dropped:
  * retrying it would never succeed. One flush at a time: a flapping connection can't send twice.
  */
-export function flush(send: (item: QueuedCheckin) => Promise<unknown>): Promise<{ sent: number; dropped: number }> {
+export function flush(send: (item: QueuedCheckin) => Promise<unknown>): Promise<Flushed> {
   running ??= sendAll(send).finally(() => {
     running = null
   })
   return running
 }
 
-let running: Promise<{ sent: number; dropped: number }> | null = null
+let running: Promise<Flushed> | null = null
 
-async function sendAll(send: (item: QueuedCheckin) => Promise<unknown>) {
+async function sendAll(send: (item: QueuedCheckin) => Promise<unknown>): Promise<Flushed> {
   let sent = 0
-  let dropped = 0
+  const refused: string[] = []
+  let stopped = false
   for (const item of [...read()]) {
     try {
       await send(item)
       sent++
     } catch (err) {
-      if (isSignedOutError(err) || !keyIsSpent(err)) break
-      dropped++
+      if (isSignedOutError(err) || !keyIsSpent(err)) {
+        stopped = true
+        break
+      }
+      refused.push(err instanceof ApiError ? err.message : 'Reroute refused it.')
     }
     write(read().filter((q) => q.idempotencyKey !== item.idempotencyKey))
   }
-  return { sent, dropped }
+  return { sent, dropped: refused.length, refused, stopped }
 }
 
 /** Forget every waiting check-in (sign-out). */

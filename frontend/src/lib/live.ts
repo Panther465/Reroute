@@ -120,12 +120,14 @@ export function backoff(attempt: number, random = Math.random) {
 /** Reconnect after this long without a byte, pings included (the server pings every 15 s). */
 export const IDLE_MS = 45_000
 
+/** Trips that had a stream open before, on this page: the next stream for one catches up from the trip itself. */
+const streamed = new Set<string>()
+
 export function useLive(tripId: string | null, enabled: boolean) {
   useEffect(() => {
     if (!tripId || !enabled) return
     const ctrl = new AbortController()
     let attempt = 0
-    let connected = false
     let minWait = 0
 
     async function connect(): Promise<void> {
@@ -148,9 +150,10 @@ export function useLive(tripId: string | null, enabled: boolean) {
           if (res.status === 429) minWait = Math.max(0, Number(res.headers.get('Retry-After') ?? 0)) * 1000
           if (!res.ok || !res.body) throw new Error(`live ${res.status}`)
           attempt = 0
-          // Anything sent while the stream was down is lost: catch up from the trip itself.
-          if (connected) void queryClient.invalidateQueries({ queryKey: keys.trip(tripId!) })
-          connected = true
+          // Anything sent while the stream was down is lost: catch up from the trip itself. That's after a reconnect,
+          // and after the stream was off too (the app offline for a moment).
+          if (streamed.has(tripId!)) void queryClient.invalidateQueries({ queryKey: keys.trip(tripId!) })
+          streamed.add(tripId!)
           const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
           // The server pings every 15 s. Silence for longer is a connection that died without closing (a
           // network handover): cancel it so the loop reconnects, or leave-now alerts would never arrive.

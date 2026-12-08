@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { native } from '@/lib/platform'
-import { api, ApiError, getAccessToken, isReachable, newKey, refreshSession, setAccessToken, setForcedOffline } from './client'
+import { api, ApiError, getAccessToken, isReachable, newKey, PROBE_MS, refreshSession, setAccessToken, setForcedOffline } from './client'
 
 type Call = { url: string; init: RequestInit }
 
@@ -16,6 +16,8 @@ beforeEach(() => {
   responses = []
   setAccessToken(null)
   setForcedOffline(false)
+  // In reach again (a test before may have left it out of reach, asking the server on a timer).
+  window.dispatchEvent(new Event('online'))
   document.cookie = 'rr_csrf=csrf-123'
   vi.stubGlobal(
     'fetch',
@@ -113,6 +115,31 @@ describe('api client', () => {
     expect(isReachable()).toBe(true)
   })
 
+  it('out of reach, asks the server again on its own in a few seconds, and is back as soon as it answers', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetchMock = vi.fn(async (): Promise<Response> => Promise.reject(new TypeError('Failed to fetch')))
+      vi.stubGlobal('fetch', fetchMock)
+      await api.get('/v1/trips').catch(() => undefined)
+      expect(isReachable()).toBe(false)
+      // Still nothing: it asks again, a little later each time.
+      await vi.advanceTimersByTimeAsync(PROBE_MS[0])
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(String((fetchMock.mock.calls[1] as unknown[])[0])).toMatch(/\/v1\/healthz$/)
+      expect(isReachable()).toBe(false)
+      fetchMock.mockImplementation(async () => json(200, { status: 'ok' }))
+      await vi.advanceTimersByTimeAsync(PROBE_MS[1] - 1)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(isReachable()).toBe(true)
+      // In reach, it stops asking.
+      await vi.advanceTimersByTimeAsync(PROBE_MS.at(-1)! * 3)
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('fails as offline while the demo switch is on, without calling the network', async () => {
     setForcedOffline(true)
     const err = await api.get('/v1/trips').catch((e: unknown) => e)
@@ -202,15 +229,17 @@ describe('in the Android app', () => {
   it('keeps trying for 20 s only, then again on a new connection or back on screen', async () => {
     vi.useFakeTimers()
     try {
-      const fetchSpy = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+      const fetchSpy = vi.fn(async (_url: string | URL) => Promise.reject(new TypeError('Failed to fetch')))
       vi.stubGlobal('fetch', fetchSpy)
+      // (Out of reach, the app also asks /v1/healthz on its own: only the refreshes count here.)
+      const refreshes = () => fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/v1/auth/refresh')).length
       expect(await refreshSession()).toBe('unreachable')
       await vi.advanceTimersByTimeAsync(60_000)
-      const tries = fetchSpy.mock.calls.length
+      const tries = refreshes()
       expect(tries).toBeGreaterThan(2)
       expect(tries).toBeLessThanOrEqual(8)
       await vi.advanceTimersByTimeAsync(60_000)
-      expect(fetchSpy).toHaveBeenCalledTimes(tries)
+      expect(refreshes()).toBe(tries)
 
       vi.stubGlobal('fetch', vi.fn(async () => json(200, { accessToken: 'back', refreshToken: 'app-refresh-0000000000000003' })))
       window.dispatchEvent(new Event('online'))

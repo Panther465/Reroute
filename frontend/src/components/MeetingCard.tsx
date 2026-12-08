@@ -1,6 +1,7 @@
 import { BellOff, Briefcase, CircleCheck, Mic, NotebookPen } from 'lucide-react'
 import { useVoiceChatEnabled } from '@/api/queries'
 import { Button } from '@/components/ui/Button'
+import { checkIn } from '@/lib/actions'
 import { duration, hhmm, lowerFirst, unbroken } from '@/lib/format'
 import { T } from '@/lib/i18n'
 import { putOffDebrief, type Meeting } from '@/lib/meeting'
@@ -12,7 +13,8 @@ const debrief = (m: Meeting) => setState({ debriefOpen: m })
 
 /**
  * Today during a meeting, in place of the next leave-by: until when, how far in, that Reroute keeps quiet till then, and
- * the next leave-by. "Ended early?" goes straight to the debrief.
+ * the next leave-by. "Ended early?" marks it done (with the check-in's Undo), which ends the quiet, and goes straight to the
+ * debrief.
  */
 export function InMeetingCard({ meeting, view, clock }: { meeting: Meeting; view: DayView; clock: number }) {
   const total = Math.max(1, meeting.end - meeting.start)
@@ -54,7 +56,12 @@ export function InMeetingCard({ meeting, view, clock }: { meeting: Meeting; view
           Next: leave at <span className="font-bold text-ink">{leg.leaveBy}</span> for {to.kind === 'end' ? 'your stay' : `the ${lowerFirst(to.title)}`}.
         </p>
       )}
-      <Button variant="secondary" size="md" className="mt-4" onClick={() => debrief(meeting)} icon={<NotebookPen size={18} strokeWidth={1.75} aria-hidden="true" />}>
+      <Button variant="secondary" size="md" className="mt-4" onClick={() => {
+          checkIn(meeting.tripId, view, clock, meeting.taskId)
+          debrief(meeting)
+        }}
+        icon={<NotebookPen size={18} strokeWidth={1.75} aria-hidden="true" />}
+      >
         Ended early? Debrief now
       </Button>
     </section>

@@ -97,6 +97,8 @@ export function TaskFormSheet({
   const set = (p: Partial<FormState>) => setForm((f) => ({ ...f, ...p }))
 
   const save = async () => {
+    // One change at a time: a save while removing (or the other way round) would race it.
+    if (saving || removing) return
     const e: Record<string, string> = {}
     if (!form.title.trim()) e.title = 'Give the task a name, like Bank visit.'
     if (!form.place) e.place = 'Choose a place from the search results.'
@@ -133,8 +135,8 @@ export function TaskFormSheet({
   return (
     <Sheet
       open={open}
-      // Closing mid-save would hide whether the change went through.
-      onOpenChange={(o) => !saving && onOpenChange(o)}
+      // Closing mid-save (or mid-remove) would hide whether the change went through.
+      onOpenChange={(o) => !saving && !removing && onOpenChange(o)}
       title={title.text}
       titleLang={title.lang}
       footer={
@@ -144,7 +146,7 @@ export function TaskFormSheet({
               <FieldError id="task-form-err">{errors.form}</FieldError>
             </div>
           )}
-          <Button full onClick={save} loading={!!saving} loadingLabel={<T k={saving === 'replanning' ? 'Re-planning…' : 'Saving…'} />}>
+          <Button full onClick={save} disabled={removing} loading={!!saving} loadingLabel={<T k={saving === 'replanning' ? 'Re-planning…' : 'Saving…'} />}>
             <T k={initial ? 'Save changes' : 'Add this task'} />
           </Button>
           {initial && onRemove && initial.state === 'planned' && (
@@ -153,7 +155,9 @@ export function TaskFormSheet({
               full
               loading={removing}
               loadingLabel="Removing…"
+              disabled={!!saving}
               onClick={async () => {
+                if (saving || removing) return
                 setRemoving(true)
                 try {
                   await onRemove(initial)

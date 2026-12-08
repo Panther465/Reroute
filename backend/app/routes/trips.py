@@ -460,7 +460,7 @@ def checkin(body: CheckinIn, trip: OwnedTrip, db: Db, response: Response) -> Che
     db.add(row)
     if body.kind == "done":
         if task.state == "done":
-            raise ApiError(409, "This task is already marked done.")
+            raise ApiError(409, "This task is already marked done.", code="ALREADY_DONE")
         task.state = "done"
     elif body.kind == "skipped":
         # The traveller may skip any task, even a fixed one; the planner never does that on its own.

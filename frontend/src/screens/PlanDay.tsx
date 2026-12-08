@@ -1,11 +1,11 @@
 import { CalendarDays, CalendarPlus, ChevronRight, Hotel, MapPin, Plus, Sparkles, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { EASE_OUT } from '@/lib/motion'
-import { useSubmitKey } from '@/lib/submitKey'
+import { keyIsSpent, useSubmitKey } from '@/lib/submitKey'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, ApiError, newKey } from '@/api/client'
-import { keys, queryClient, useAiHelperEnabled, useCurrentTripId, useTrip, waitForJob } from '@/api/queries'
+import { keys, queryClient, SLOW_PLAN, useAiHelperEnabled, useCurrentTripId, useTrip, waitForJob } from '@/api/queries'
 import type { Body, City, JobAccepted, Place, Task, TaskDraft, TaskIn, Trip, TripIn } from '@/api/types'
 import { CityPicker } from '@/components/CityPicker'
 import { EditTripSheet } from '@/components/EditTripSheet'
@@ -504,8 +504,7 @@ export default function PlanDay() {
     if (!nextDay) return
     setMoving(task.taskId)
     try {
-      await moveTaskToDay(trip.tripId, task.taskId, nextDay, dayView)
-      showToast({ title: `The ${task.title.charAt(0).toLowerCase()}${task.title.slice(1)} moved to ${weekday(nextDay)}.` })
+      await moveTaskToDay(trip.tripId, task.taskId, nextDay, dayView, task.title)
     } catch (err) {
       showToast({ title: err instanceof ApiError ? err.message : "Couldn't move it. Try again." })
     } finally {
@@ -563,7 +562,8 @@ export default function PlanDay() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't plan the day. Try again.")
       setPlanning('idle')
-      setPlanKey(newKey('plan'))
+      // Still planning on the server, or no answer came: the same key asks after the same plan, never a second one.
+      if (keyIsSpent(err)) setPlanKey(newKey('plan'))
     }
   }
 
@@ -731,11 +731,18 @@ export default function PlanDay() {
             {trip.activePlan ? 'Plan my day again' : <T k="Plan my day" />}
           </Button>
         )}
-        {error && (
-          <p role="alert" className="mt-2 flex items-start gap-2 t-small text-red-ink">
-            <TriangleAlert size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+        {error === SLOW_PLAN ? (
+          // Slow isn't wrong: the plan lands on its own when it's ready.
+          <p role="status" className="mt-2 t-small text-ink-2">
             {error}
           </p>
+        ) : (
+          error && (
+            <p role="alert" className="mt-2 flex items-start gap-2 t-small text-red-ink">
+              <TriangleAlert size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+              {error}
+            </p>
+          )
         )}
         {trip.activePlan && (
           <p className="mt-3">

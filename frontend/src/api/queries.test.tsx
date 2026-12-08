@@ -7,7 +7,7 @@ import { resetSession } from '@/lib/session'
 import { setState } from '@/lib/store'
 import { goldenTrip } from '@/test/fixtures'
 import { api, ApiError } from './client'
-import { keys, shouldPersist, useBookings, useDay, whileSignedIn } from './queries'
+import { keys, shouldPersist, useBookings, useDay, waitForJob, whileSignedIn } from './queries'
 
 beforeEach(() => {
   resetQueue()
@@ -53,6 +53,48 @@ describe('useDay with check-ins the server has not confirmed', () => {
     expect(result.current!.stops.map((s) => s.status)).toEqual(['done', 'now', 'upcoming', 'upcoming', 'upcoming'])
     rerender({ clock: 670 })
     expect(result.current!.stops.map((s) => s.status)).toEqual(['done', 'done', 'now', 'upcoming', 'upcoming'])
+  })
+})
+
+describe('waiting for a re-plan', () => {
+  it('a look that doesn’t get through (a blip) isn’t the job failing: it looks again', async () => {
+    vi.useFakeTimers()
+    try {
+      const get = vi
+        .spyOn(api, 'get')
+        .mockRejectedValueOnce(new ApiError(0, 'OFFLINE', 'offline'))
+        .mockRejectedValueOnce(new ApiError(503, 'UNAVAILABLE', 'busy'))
+        .mockResolvedValueOnce({ status: 'started' })
+        .mockResolvedValueOnce({ status: 'finished', planVersion: 2 })
+      const done = waitForJob('job-1')
+      await vi.advanceTimersByTimeAsync(5000)
+      await expect(done).resolves.toMatchObject({ status: 'finished', planVersion: 2 })
+      expect(get).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    }
+  })
+
+  it('three looks in a row that don’t get through end it: no signal', async () => {
+    vi.useFakeTimers()
+    try {
+      const get = vi.spyOn(api, 'get').mockRejectedValue(new ApiError(0, 'OFFLINE', 'offline'))
+      const done = waitForJob('job-1')
+      const settled = expect(done).rejects.toMatchObject({ status: 0 })
+      await vi.advanceTimersByTimeAsync(5000)
+      await settled
+      expect(get).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    }
+  })
+
+  it('a job the server doesn’t know ends the wait at once', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Job not found.'))
+    await expect(waitForJob('job-1')).rejects.toMatchObject({ status: 404 })
+    vi.restoreAllMocks()
   })
 })
 

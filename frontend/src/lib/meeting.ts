@@ -3,7 +3,7 @@
 // runs Reroute keeps quiet: alerts that can wait come as a silent toast, and Rico doesn't pop up. Right after it (or
 // once it's marked done) Today offers a debrief for two hours, until notes are kept or the traveller says not now.
 // The server has the same words (backend/app/services/meetings.py); meeting.test.ts keeps the two lists alike.
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { useDay } from '@/api/queries'
 import type { Task, Trip } from '@/api/types'
 import { getState, setState } from './store'
@@ -104,7 +104,9 @@ const same = (a: Meeting | null, b: Meeting | null) => (a ? !!b && debriefKey(a)
 export function useMeetingWatch(trip: Trip | undefined, clock: number | null) {
   const view = useDay(trip, clock)
   const minute = clock == null ? null : Math.floor(clock)
-  useEffect(() => {
+  // Before paint, and before the day's alerts run: the first frame during a meeting is already the meeting's (no
+  // leave-by card flashing first), and its alerts are already quiet.
+  useLayoutEffect(() => {
     const s = getState()
     const now = meetingNow(trip, view)
     // Ended early, it's done: the debrief is due at once, and the quiet ends.

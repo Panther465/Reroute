@@ -85,6 +85,36 @@ describe('RunningLateSheet', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
 
+  it('"still working on your day" moves on when the re-plan is done: the change plays and the sheet closes', async () => {
+    vi.spyOn(actions, 'reportDelay').mockResolvedValue({ checkinId: 'c1', planId: null, result: 'pending', jobId: 'job-9' } as CheckinResult)
+    let done: (v: actions.DelaySettled) => void = () => {}
+    const settle = vi.spyOn(actions, 'settleDelay').mockImplementation(() => new Promise((r) => (done = r)))
+    const play = vi.spyOn(actions, 'playLater').mockImplementation(() => {})
+    const onOpenChange = vi.fn()
+    render(wrap(<RunningLateSheet trip={goldenTrip('10:55')} clock={655} open onOpenChange={onOpenChange} initialDelay={null} mode="late" />))
+    fireEvent.click(screen.getByLabelText('About 40 min'))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Update my times' }))
+    })
+    expect(screen.getByRole('status').textContent).toContain('still working on your day')
+    expect(settle).toHaveBeenCalledWith('trip-001', 'job-9', 1)
+    await act(async () => done({ kind: 'shifted' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(play).toHaveBeenCalledTimes(1)
+  })
+
+  it('a re-plan that failed says why in the sheet, and the delay can be sent again', async () => {
+    vi.spyOn(actions, 'reportDelay').mockResolvedValue({ checkinId: 'c1', planId: null, result: 'pending', jobId: 'job-9' } as CheckinResult)
+    vi.spyOn(actions, 'settleDelay').mockResolvedValue({ kind: 'failed', message: 'Your tasks don’t fit in one day.' })
+    render(sheet(goldenTrip('10:55')))
+    fireEvent.click(screen.getByLabelText('About 40 min'))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Update my times' }))
+    })
+    expect(screen.getByRole('alert').textContent).toContain('Your tasks don’t fit in one day.')
+    expect(screen.getByRole('button', { name: 'Update my times' })).toBeTruthy()
+  })
+
   it('starts fresh only when it opens again', async () => {
     const trip = goldenTrip('10:55')
     const { rerender } = render(sheet(trip))

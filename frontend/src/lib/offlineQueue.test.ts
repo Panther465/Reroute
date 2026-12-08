@@ -27,7 +27,7 @@ describe('offline check-in queue', () => {
       sent.push(q.idempotencyKey)
     })
     expect(sent).toEqual(['k1', 'k2'])
-    expect(res).toEqual({ sent: 2, dropped: 0 })
+    expect(res).toEqual({ sent: 2, dropped: 0, refused: [], stopped: false })
     expect(queued()).toEqual([])
   })
 
@@ -40,6 +40,7 @@ describe('offline check-in queue', () => {
       if (n === 2) throw new ApiError(0, 'OFFLINE', 'offline')
     })
     expect(res.sent).toBe(1)
+    expect(res.stopped).toBe(true)
     expect(queued().map((q) => q.idempotencyKey)).toEqual(['k2'])
   })
 
@@ -49,9 +50,9 @@ describe('offline check-in queue', () => {
     let n = 0
     const res = await flush(async () => {
       n++
-      if (n === 1) throw new ApiError(409, 'CONFLICT', 'This task is already marked done.')
+      if (n === 1) throw new ApiError(404, 'NOT_FOUND', 'Task not found.')
     })
-    expect(res).toEqual({ sent: 1, dropped: 1 })
+    expect(res).toEqual({ sent: 1, dropped: 1, refused: ['Task not found.'], stopped: false })
     expect(queued()).toEqual([])
   })
 

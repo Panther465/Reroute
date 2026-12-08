@@ -316,13 +316,25 @@ export function useJob(jobId: string | null) {
 }
 
 /** Poll a planning job until it finishes. */
+export const SLOW_PLAN = 'Planning is taking longer than usual. Your timeline updates when it finishes.'
+
 export async function waitForJob(jobId: string, timeoutMs = 20_000): Promise<Job> {
   const started = Date.now()
+  let missed = 0
   for (;;) {
-    const job = await api.get<Job>(`/v1/jobs/${jobId}`)
-    if (job.status === 'finished' || job.status === 'failed') return job
-    if (Date.now() - started > timeoutMs) throw new ApiError(504, 'TIMEOUT', 'Planning is taking longer than usual. Your timeline updates when it finishes.')
-    await new Promise((r) => setTimeout(r, 500))
+    let job: Job | null = null
+    try {
+      job = await api.get<Job>(`/v1/jobs/${jobId}`)
+      missed = 0
+    } catch (err) {
+      // A look that didn't get through (a blip, a busy server) isn't the job failing: look again, a second later. Three
+      // in a row is no signal (or no server): that ends it.
+      const passing = err instanceof ApiError && (err.status === 0 || err.status === 429 || err.status >= 500)
+      if (!passing || ++missed >= 3 || Date.now() - started > timeoutMs) throw err
+    }
+    if (job && (job.status === 'finished' || job.status === 'failed')) return job
+    if (Date.now() - started > timeoutMs) throw new ApiError(504, 'TIMEOUT', SLOW_PLAN)
+    await new Promise((r) => setTimeout(r, job ? 500 : 1000))
   }
 }
 

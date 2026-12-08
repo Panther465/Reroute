@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, isReachable, setAccessToken } from '@/api/client'
+import { api, ApiError, isReachable, request, setAccessToken } from '@/api/client'
 import { keys, queryClient } from '@/api/queries'
 import { goldenTrip } from '@/test/fixtures'
-import { CHECKIN_UNDO_MS, checkIn, editTask, restorePlan, skipTask, undo } from './actions'
-import { queued, resetQueue } from './offlineQueue'
-import { getState, getToasts, setState, settleToast } from './store'
+import { CHECKIN_UNDO_MS, checkIn, editTask, flushQueue, flushWait, moveTaskToDay, restorePlan, settleDelay, skipTask, undo } from './actions'
+import { enqueue, queued, resetQueue, type QueuedCheckin } from './offlineQueue'
+import { dismissToast, getState, getToasts, setState, settleToast } from './store'
 import { buildDay } from './timeline'
 
 beforeEach(() => {
@@ -44,6 +44,17 @@ describe('check in with Undo', () => {
     expect(post.mock.calls[0][0]).toBe('/v1/trips/trip-001/checkins')
     expect(post.mock.calls[0][1]).toMatchObject({ taskId: 'task-meet', kind: 'done' })
     expect(getState().optimisticDone).toEqual([])
+  })
+
+  it('a second tap on a task already marked done does nothing more', () => {
+    const trip = goldenTrip('10:55')
+    vi.spyOn(api, 'post').mockResolvedValue({ result: 'on_time' })
+    getToasts().forEach((t) => dismissToast(t.id))
+    checkIn(trip.tripId, buildDay(trip)!, 655)
+    checkIn(trip.tripId, buildDay(trip)!, 655, 'task-meet')
+    expect(getState().optimisticDone).toEqual(['task-meet'])
+    expect(getToasts()).toHaveLength(1)
+    settleToast(lastToast().id, 'undo')
   })
 
   it('Undo cancels it: nothing is sent and the station empties again', async () => {
@@ -140,6 +151,52 @@ describe('check in with Undo', () => {
   })
 })
 
+describe('check-ins saved offline, going out later', () => {
+  const queue = (key: string, taskId = 'task-meet'): QueuedCheckin => ({ tripId: 'trip-001', taskId, kind: 'done', idempotencyKey: key, queuedAt: 1 })
+
+  beforeEach(() => setAccessToken('tok'))
+
+  it('says so when the server refuses one for good, instead of dropping it silently', async () => {
+    const trip = goldenTrip('10:55')
+    enqueue(queue('k1'))
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Task not found.'))
+    vi.spyOn(api, 'get').mockResolvedValue(trip)
+    await flushQueue('trip-001')
+    expect(queued()).toEqual([])
+    expect(lastToast().title).toBe('A check-in from earlier wasn’t saved: Task not found.')
+  })
+
+  it('a task found done already (from another phone) counts as synced', async () => {
+    const trip = goldenTrip('10:55')
+    enqueue(queue('k1'))
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(409, 'ALREADY_DONE', 'This task is already marked done.'))
+    vi.spyOn(api, 'get').mockResolvedValue(trip)
+    await flushQueue('trip-001')
+    expect(queued()).toEqual([])
+    expect(lastToast().title).toBe('Your check-in is synced.')
+  })
+
+  it('after one that couldn’t go, waits before trying again on the next answer', async () => {
+    enqueue(queue('k1'))
+    const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(503, 'UNAVAILABLE', 'Try again.'))
+    await flushQueue('trip-001')
+    expect(post).toHaveBeenCalledTimes(1)
+    // Another request the server answers, a moment later: not yet.
+    vi.spyOn(api, 'get').mockResolvedValue(goldenTrip('10:55'))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    await request('GET', '/v1/me')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(post).toHaveBeenCalledTimes(1)
+    // After the wait, the next answer sends it.
+    post.mockResolvedValue({ result: 'on_time' })
+    await vi.advanceTimersByTimeAsync(flushWait(1))
+    await request('GET', '/v1/me')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(queued()).toEqual([])
+  })
+})
+
 describe('a change the server saved', () => {
   const offline = new ApiError(0, 'OFFLINE', "You're offline. Try again when you have signal.")
 
@@ -149,7 +206,37 @@ describe('a change the server saved', () => {
     vi.spyOn(api, 'get').mockRejectedValue(offline)
     await expect(skipTask(trip.tripId, 'task-bank', buildDay(trip))).resolves.toBe('saved')
     vi.spyOn(api, 'patch').mockResolvedValue({ jobId: 'job-1' })
-    await expect(editTask(trip.tripId, 'task-bank', { durationMin: 90 }, buildDay(trip))).resolves.toBe('saved')
+    // (Its re-plan is looked at a few times before the wait gives up.)
+    const edit = editTask(trip.tripId, 'task-bank', { durationMin: 90 }, buildDay(trip))
+    await vi.advanceTimersByTimeAsync(5000)
+    await expect(edit).resolves.toBe('saved')
+  })
+
+  it('a task moved to the next day says so in one toast, not two', async () => {
+    const trip = goldenTrip('10:55')
+    vi.spyOn(api, 'patch').mockResolvedValue({ jobId: 'job-1' })
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => (path.startsWith('/v1/jobs/') ? { jobId: 'job-1', status: 'finished', planVersion: 2 } : trip))
+    getToasts().forEach((t) => dismissToast(t.id))
+    const moved = moveTaskToDay(trip.tripId, 'task-bank', '2026-10-15', buildDay(trip), 'Bank visit')
+    await vi.advanceTimersByTimeAsync(5000)
+    await expect(moved).resolves.toBe('shown')
+    expect(getToasts().map((t) => t.title)).toEqual(['The bank visit moved to Thursday.'])
+  })
+
+  it('a delay still being re-planned says what came of it: a new version, options, or no answer in time', async () => {
+    const trip = goldenTrip('10:55')
+    const job = (planVersion: number) => ({ jobId: 'job-9', status: 'finished', planVersion })
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => (path.startsWith('/v1/jobs/') ? job(2) : trip))
+    await expect(settleDelay('trip-001', 'job-9', 1)).resolves.toEqual({ kind: 'shifted' })
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => (path.startsWith('/v1/jobs/') ? job(1) : trip))
+    await expect(settleDelay('trip-001', 'job-9', 1)).resolves.toEqual({ kind: 'same' })
+    const withOptions = goldenTrip('10:55', { openOptions: { optionSetId: 'set-1', reasonCodes: [], explanation: 'x', options: [] } })
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => (path.startsWith('/v1/jobs/') ? job(1) : withOptions))
+    await expect(settleDelay('trip-001', 'job-9', 1)).resolves.toEqual({ kind: 'options' })
+    vi.spyOn(api, 'get').mockResolvedValue({ jobId: 'job-9', status: 'started' })
+    const slow = settleDelay('trip-001', 'job-9', 1)
+    await vi.advanceTimersByTimeAsync(61_000)
+    await expect(slow).resolves.toEqual({ kind: 'slow' })
   })
 
   it('a re-plan the server says failed still fails, in its own words', async () => {
