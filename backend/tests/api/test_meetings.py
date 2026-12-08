@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.redis_client import get_redis
 from app.services import accounts, meetings, traffic
+from app.workers import jobs
 
 from .conftest import key
 from .test_nudges import check, clock, nudges, plan, stream  # noqa: F401 (stream is a fixture)
@@ -89,7 +90,7 @@ def test_saving_notes_replaces_them_and_re_plans_nothing_even_once_done(client):
 @pytest.mark.db
 def test_notes_hold_follow_ups_from_the_trip_only_and_forget_a_removed_one(client):
     body = {"title": "Follow-up meeting", "placeId": "whitefield-office", "durationMin": 60, "fixedStart": "2026-10-15T11:00:00+05:30", "idempotencyKey": key()}
-    follow = client.post("/v1/trips/trip-001/tasks", json=body).json()["task"]["taskId"]
+    follow = client.post("/v1/trips/trip-001/tasks", json=body).json()["taskId"]
     res = _notes(client, body={**NOTES, "followUps": [{"taskId": follow, "title": "Follow-up meeting"}]})
     assert res.json()["notes"]["followUps"] == [{"taskId": follow, "title": "Follow-up meeting"}]
     assert _notes(client, body={**NOTES, "followUps": [{"taskId": "task-elsewhere", "title": "No"}]}).status_code == 422
@@ -147,7 +148,8 @@ def test_rico_keeps_quiet_while_the_traveller_is_in_a_meeting(client, stream, bu
     assert nudges(stream) == []
     plan_id = client.get("/v1/trips/trip-001").json()["activePlan"]["planId"]
     assert not get_redis().exists(f"nudge:{plan_id}:2:busy")
-    # Out of it, and not yet on the way to the bank: Rico checks in then.
+    # Out of it, and not yet on the way to the bank: his check-ins are back. (The 5-minute check would first shift a
+    # day this late, so the check-in job runs here on its own.)
     clock(client, "2026-10-14 11:15")
-    check(client)
+    jobs.send_nudges("trip-001")
     assert [(n["taskId"], n["reason"]) for n in nudges(stream)] == [("task-bank", "behind")]
