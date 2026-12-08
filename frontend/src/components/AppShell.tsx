@@ -9,7 +9,7 @@ import { TodaySkeleton } from '@/components/TodaySkeleton'
 import { Toaster } from '@/components/ui/Toaster'
 import { useCurrentTripId, useMe, useTrip } from '@/api/queries'
 import { flushQueue } from '@/lib/actions'
-import { useIsDesktop, useOnline, useTripClock } from '@/lib/hooks'
+import { useIsDesktop, useMediaQuery, useOnline, useTripClock } from '@/lib/hooks'
 import { canNotify, useLive } from '@/lib/live'
 import { syncPush } from '@/lib/push'
 import { unlockAudioOnFirstTouch } from '@/lib/alerts'
@@ -112,8 +112,9 @@ function TopBar({ demo }: { demo?: ReactNode }) {
       >
         <T k="Skip to content" />
       </a>
-      {/* A laptop at 1024 px fits the tabs, the demo clock and Ask Rico only with tighter spacing; roomier from 1280. */}
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-6 xl:gap-8 xl:px-8">
+      {/* A laptop at 1024 px fits the five tabs, the demo clock and Ask Rico only with tighter spacing and Simulate and
+          Ask Rico as icons; roomier, with their words, from 1280. */}
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-6 xl:gap-8 xl:px-8">
         <NavLink to="/" className="flex min-h-12 items-center gap-2 rounded-control" aria-label="Reroute, Today">
           <RouteMark size={28} />
           <span className="font-display text-[length:calc(1.5rem*var(--grow-display))] font-extrabold leading-none tracking-[-0.01em] text-ink [font-stretch:75%]">Reroute</span>
@@ -151,23 +152,35 @@ function TopBar({ demo }: { demo?: ReactNode }) {
   )
 }
 
-/** On a desktop, Roo is a click away from every screen. */
+/** On a desktop, Roo is a click away from every screen. Below 1280 px his face alone, with the words in a tooltip. */
 function AskRoo() {
   const open = useStore((s) => s.rooChat)
   const reduce = !!useReducedMotion()
-  return (
+  const roomy = useMediaQuery('(min-width: 1280px)')
+  const button = (
     <button
       type="button"
       onClick={() => setState({ rooChat: !getState().rooChat })}
       aria-expanded={open}
       aria-haspopup="dialog"
-      className={`flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border pl-1.5 pr-4 t-title transition-colors duration-[var(--dur-quick)] ${open ? 'border-green bg-green-tint text-ink' : 'border-line text-ink [@media(hover:hover)]:hover:bg-sunken'}`}
+      className={`flex size-12 shrink-0 items-center justify-center whitespace-nowrap rounded-full border t-title transition-colors duration-[var(--dur-quick)] xl:size-auto xl:min-h-12 xl:justify-start xl:gap-2 xl:pl-1.5 xl:pr-4 ${open ? 'border-green bg-green-tint text-ink' : 'border-line text-ink [@media(hover:hover)]:hover:bg-sunken'}`}
     >
       <span className="flex size-9 items-end justify-center" aria-hidden="true">
         <RooAvatar mood="happy" size={30} reduce={reduce} quiet />
       </span>
-      Ask Rico
+      <span className="sr-only xl:not-sr-only">Ask Rico</span>
     </button>
+  )
+  if (roomy) return button
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{button}</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content sideOffset={4} className="z-[80] rounded-tag bg-ink px-2 py-1 t-caption text-on-ink">
+          Ask Rico
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   )
 }
 
