@@ -1,6 +1,10 @@
 import { motion } from 'motion/react'
-import { Tag } from '@/components/ui/Tag'
-import { rupees } from '@/lib/format'
+import { lowerFirst, rupees } from '@/lib/format'
+
+/** "Saves about 25 min, faster by cab, keeps every task today." */
+function factsLine(tags: string[]) {
+  return `${tags.map((t, i) => (i ? lowerFirst(t) : t)).join(', ')}.`
+}
 
 export interface OptionCardData {
   optionId: string
@@ -41,15 +45,8 @@ export function OptionCards({ name, options, value, onChange, legend }: { name: 
                 </span>
               </span>
               <span className={`relative mt-1 block t-small ${on ? 'text-ink' : 'text-ink-2'}`}>{o.consequence}</span>
-              {o.tags.length > 0 && (
-                <span className="relative mt-3 flex flex-wrap gap-2">
-                  {o.tags.map((t) => (
-                    <Tag key={t} tone={on ? 'green-outline' : 'grey-outline'}>
-                      {t}
-                    </Tag>
-                  ))}
-                </span>
-              )}
+              {/* What it means, as one quiet line of words, not a row of pills (calm-ui.md 2.3). */}
+              {o.tags.length > 0 && <span className={`relative mt-2 block t-small ${on ? 'text-ink-2' : 'text-muted'}`}>{factsLine(o.tags)}</span>}
             </label>
           )
         })}

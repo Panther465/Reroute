@@ -1,4 +1,4 @@
-import { CarTaxiFront, Clock, ExternalLink, History, IndianRupee, Navigation, Route as RouteIcon, Ruler, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ExternalLink, Navigation, Route as RouteIcon, Ruler, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { EASE_OUT } from '@/lib/motion'
 import { useSubmitKey } from '@/lib/submitKey'
@@ -10,9 +10,9 @@ import type { Booking, LegPath, RaastaRoute, Trip } from '@/api/types'
 import { BackButton, useBack } from '@/components/BackButton'
 import { LazyMap } from '@/components/LazyMap'
 import { useOwnPlacesOnMap } from '@/components/OwnPlacesOnMap'
-import { MODE_META, ModeIcon } from '@/components/icons'
+import { MODE_META } from '@/components/icons'
 import { ModeChain } from '@/components/timeline/ModeChain'
-import { Button, ButtonLink, buttonClass } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { Sheet } from '@/components/ui/Sheet'
 import { Banner, EmptyState, ErrorState, LoadingRegion, Skeleton } from '@/components/ui/States'
@@ -32,6 +32,9 @@ import type { Mode } from '@/lib/types'
 
 const CabBookingSheet = lazy(() => import('./BookingSheets').then((m) => ({ default: m.CabBookingSheet })))
 const BookingSheet = lazy(() => import('./BookingSheets').then((m) => ({ default: m.BookingSheet })))
+
+// The small links under a leg's actions (Google Maps, Book a cab): words only, so they share one line on a phone.
+const smallLink = '-mx-1 inline-flex min-h-12 items-center gap-1 rounded-control px-1 t-small font-bold text-ink underline decoration-2 underline-offset-4 [@media(hover:hover)]:hover:bg-sunken'
 
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']
 
@@ -66,17 +69,15 @@ function StandLine({ board, alight, alightNote, mode }: { board: string; alight:
   )
 }
 
-function Fact({ icon, term, children }: { icon: ReactNode; term: string; children: ReactNode }) {
+/** One fact of the leg as a timetable row: what it is on the left, quiet, and the figure on the right. */
+function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
     // dt and dd must sit directly in the div that groups them (axe: definition-list, dlitem).
-    <div className="relative py-3 pl-8">
-      <dt className="t-small text-muted">
-        <span className="absolute left-0 top-3.5 text-muted" aria-hidden="true">
-          {icon}
-        </span>
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="shrink-0 t-small text-muted">
         <T k={term} />
       </dt>
-      <dd className="min-w-0 t-body text-ink tnum">{children}</dd>
+      <dd className="min-w-0 text-right t-body text-ink tnum">{children}</dd>
     </div>
   )
 }
@@ -286,19 +287,22 @@ export function DetailBody({ model, embedded, onBack, nowIso, trip }: { model: D
               {model.title}
             </h1>
           )}
-          <p className="mt-1 flex items-center gap-2 t-body text-ink-2">
-            <ModeChain segments={model.segments} />
-            {model.subtitle}
+          {/* The mode icons sit on the first line when the words wrap. */}
+          <p className="mt-1 flex items-start gap-2 t-body text-ink-2">
+            <span className="flex h-[1lh] shrink-0 items-center">
+              <ModeChain segments={model.segments} />
+            </span>
+            <span className="min-w-0">{model.subtitle}</span>
           </p>
         </div>
       </header>
 
+      {/* The route's state is the one tag; where it comes from is said in words (calm-ui.md 2.3). */}
       {r && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <StatusTag status={r.status} />
-          <Tag tone="grey-outline">From Raasta</Tag>
-          {r.sample && <Tag tone="grey-outline">Sample route</Tag>}
-        </div>
+          <span className="t-small text-muted">{r.sample ? 'A sample route from Raasta' : 'From Raasta'}</span>
+        </p>
       )}
       {r?.status === 'stale' && (
         <div className="mt-4">
@@ -307,7 +311,7 @@ export function DetailBody({ model, embedded, onBack, nowIso, trip }: { model: D
       )}
       {r?.status === 'unverified' && <p className="mt-3 t-small text-ink-2">Riders haven't checked this route yet. Check the fare with the driver.</p>}
 
-      <section className="mt-6" aria-labelledby="stands-h">
+      <section className="mt-8 lg:mt-10" aria-labelledby="stands-h">
         <h2 id="stands-h" className="sr-only">
           Stands
         </h2>
@@ -318,7 +322,7 @@ export function DetailBody({ model, embedded, onBack, nowIso, trip }: { model: D
         )}
       </section>
 
-      <section className="mt-6" aria-labelledby="dir-h">
+      <section className="mt-8 lg:mt-10" aria-labelledby="dir-h">
         <h2 id="dir-h" className="t-title text-ink">
           Directions
         </h2>
@@ -337,33 +341,27 @@ export function DetailBody({ model, embedded, onBack, nowIso, trip }: { model: D
         </ol>
       </section>
 
-      <dl className="mt-6 grid grid-cols-1 divide-y divide-line border-y border-line sm:grid-cols-2 sm:divide-y-0">
-        <Fact icon={<IndianRupee size={20} strokeWidth={1.75} />} term="Fare">
-          {model.fare}
-        </Fact>
+      {/* The facts as a timetable: when to go first, then what it costs; a Raasta route says how often it runs. */}
+      <dl className="mt-8 divide-y divide-line border-y border-line lg:mt-10">
         {r ? (
           <>
-            <Fact icon={<Clock size={20} strokeWidth={1.75} />} term="How often">
-              About every {r.frequencyMin} min
-            </Fact>
-            <Fact icon={<ModeIcon mode={r.vehicleType} />} term="Last one">
-              Around {r.lastTrip}
-            </Fact>
-            <Fact icon={<History size={20} strokeWidth={1.75} />} term="Last confirmed">
+            <Fact term="Fare">{model.fare}</Fact>
+            <Fact term="How often">About every {r.frequencyMin} min</Fact>
+            <Fact term="Last one">Around {r.lastTrip}</Fact>
+            <Fact term="Last confirmed">
               {confirmed !== null ? `Just now, by ${confirmed} riders` : `${ago(r.lastConfirmedAt, nowIso)}, by ${r.confirmationsCount} ${r.confirmationsCount === 1 ? 'rider' : 'riders'}`}
             </Fact>
           </>
         ) : (
-          leg && (
-            <>
-              <Fact icon={<Clock size={20} strokeWidth={1.75} />} term="Leave by">
-                {leg.leaveBy}
-              </Fact>
-              <Fact icon={<Navigation size={20} strokeWidth={1.75} />} term="Arrive">
-                Around {leg.arriveAt}
-              </Fact>
-            </>
-          )
+          <>
+            {leg && (
+              <>
+                <Fact term="Leave by">{leg.leaveBy}</Fact>
+                <Fact term="Arrive">Around {leg.arriveAt}</Fact>
+              </>
+            )}
+            <Fact term="Fare">{model.fare}</Fact>
+          </>
         )}
       </dl>
       <p className="mt-2 flex gap-2 t-small text-muted">
@@ -373,36 +371,42 @@ export function DetailBody({ model, embedded, onBack, nowIso, trip }: { model: D
           : 'Times and fares are estimates.'}
       </p>
 
-      <div className="mt-6 flex flex-wrap gap-3">
-        {r && (
-          <Button variant="secondary" disabled={confirmed !== null} loading={busy} loadingLabel="Sending…" onClick={confirm}>
-            {confirmed !== null ? 'Confirmed' : <T k="It still runs" />}
-          </Button>
-        )}
-        {leg && leg.status !== 'done' && (
+      {/* One loud action (I've left) with Turn by turn beside it; Google Maps and a cab as two small links on one line,
+          as on Today. */}
+      {leg && leg.status !== 'done' && (
+        <div className="mt-6 flex flex-wrap gap-3">
           <Button variant="primary" icon={<Navigation size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={start} disabled={isStarted}>
             {isStarted ? 'On your way' : <T k="I've left" />}
           </Button>
-        )}
-        {leg && leg.status !== 'done' && !samePlace(leg) && !embedded && (
-          <ButtonLink to={`/leg/${leg.seq}/navigate`} variant="secondary" icon={<RouteIcon size={20} strokeWidth={1.75} aria-hidden="true" />}>
-            Turn by turn
-          </ButtonLink>
-        )}
-        {model.gmaps && leg?.status !== 'done' && (
-          <a href={model.gmaps} target="_blank" rel="noopener noreferrer" className={buttonClass('tertiary')}>
-            <ExternalLink size={20} strokeWidth={1.75} aria-hidden="true" />
-            Google Maps<span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
-        {leg && trip && <LegCab trip={trip} leg={leg} />}
-      </div>
+          {!samePlace(leg) && !embedded && (
+            <ButtonLink to={`/leg/${leg.seq}/navigate`} variant="secondary" icon={<RouteIcon size={20} strokeWidth={1.75} aria-hidden="true" />}>
+              Turn by turn
+            </ButtonLink>
+          )}
+        </div>
+      )}
+      {leg && leg.status !== 'done' && (model.gmaps || trip) && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 empty:hidden">
+          {model.gmaps && (
+            <a href={model.gmaps} target="_blank" rel="noopener noreferrer" className={smallLink}>
+              Google Maps
+              <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
+          {trip && <LegCab trip={trip} leg={leg} />}
+        </div>
+      )}
+      {/* A Raasta route asks its riders: does it still run, and what did it cost? */}
       {r && (
-        <p className="mt-3">
-          <Button variant="tertiary" size="md" className="-ml-2" onClick={() => setReport(true)}>
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${leg && leg.status !== 'done' ? 'mt-4' : 'mt-6'}`}>
+          <Button variant="secondary" size="md" disabled={confirmed !== null} loading={busy} loadingLabel="Sending…" onClick={confirm}>
+            {confirmed !== null ? 'Confirmed' : <T k="It still runs" />}
+          </Button>
+          <Button variant="tertiary" size="md" onClick={() => setReport(true)}>
             <T k="Report a fare" />
           </Button>
-        </p>
+        </div>
       )}
 
       </div>
@@ -452,9 +456,9 @@ function LegCab({ trip, leg }: { trip: Trip; leg: LegView }) {
   const to = leg.toId === 'end' ? trip.stayPlace.name : (trip.tasks.find((t) => t.taskId === leg.toId)?.title ?? 'the next stop')
   return (
     <>
-      <Button
-        variant="secondary"
-        icon={<CarTaxiFront size={20} strokeWidth={1.75} aria-hidden="true" />}
+      <button
+        type="button"
+        className={smallLink}
         onClick={() => {
           setLoaded(true)
           if (ride) setViewing(ride)
@@ -462,7 +466,7 @@ function LegCab({ trip, leg }: { trip: Trip; leg: LegView }) {
         }}
       >
         {ride ? 'Your ride' : 'Book a cab'}
-      </Button>
+      </button>
       {loaded && (
         <Suspense fallback={null}>
           {booking && (

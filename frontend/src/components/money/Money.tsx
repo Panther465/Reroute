@@ -249,7 +249,8 @@ export function WalletPanel() {
             {wallet.data ? rupees(balance) : '…'}
           </p>
         </div>
-        <Button size="md" icon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>
+        {/* Quiet: nothing on Me is the main action (calm-ui.md 2.1). */}
+        <Button variant="secondary" size="md" icon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>
           Add money
         </Button>
       </div>
@@ -266,7 +267,9 @@ export function WalletPanel() {
                 className="flex items-center justify-between gap-3 px-4 py-3"
               >
                 <span className="min-w-0">
-                  <span className="block break-words t-body text-ink">{e.label}</span>
+                  {/* The welcome credit is "Starting balance": its own label ("Demo balance (simulated money)") would
+                      repeat the balance's, just above. */}
+                  <span className="block break-words t-body text-ink">{e.kind === 'welcome' ? 'Starting balance' : e.label}</span>
                   <span className="block t-small text-muted">{KIND[e.kind]}</span>
                 </span>
                 <span className={`shrink-0 whitespace-nowrap t-title tnum ${e.amountInr > 0 ? 'text-green-ink' : 'text-ink'}`}>
@@ -295,11 +298,8 @@ export function ConnectedServices() {
             <li key={p.id} className="flex items-center gap-3 px-4 py-3">
               <PartnerMark p={p} />
               <span className="min-w-0 flex-1">
-                {/* The badge wraps under the name when a narrow phone has no room beside it. */}
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 t-title text-ink">
-                  {p.name}
-                  <Tag tone="grey-outline">Simulated</Tag>
-                </span>
+                {/* No "Simulated" on each row: the note over the list says every partner is. */}
+                <span className="block t-title text-ink">{p.name}</span>
                 <span className="block t-small text-ink-2">{p.what}</span>
                 {/* On a line of its own: beside what the partner does, a narrow phone split it in odd places. */}
                 {on && (

@@ -13,6 +13,9 @@ import { addDays, localMinutes, weekday } from '@/lib/timeline'
 
 type Timing = 'fixed' | 'hours' | 'any'
 
+// The duration's minus and plus: quiet like a secondary button (a thin edge on the surface), not a 2 px ink outline.
+const stepper = 'flex size-12 items-center justify-center rounded-control border border-muted bg-surface text-ink transition-colors duration-[var(--dur-quick)] [@media(hover:hover)]:hover:enabled:bg-sunken disabled:opacity-40'
+
 interface FormState {
   title: string
   place: Place | null
@@ -152,6 +155,7 @@ export function TaskFormSheet({
           {initial && onRemove && initial.state === 'planned' && (
             <Button
               variant="destructive"
+              size="md"
               full
               loading={removing}
               loadingLabel="Removing…"
@@ -195,13 +199,13 @@ export function TaskFormSheet({
             How long
           </p>
           <div className="flex items-center gap-3">
-            <button type="button" aria-label="15 minutes less" disabled={form.durationMin <= 15} onClick={() => set({ durationMin: form.durationMin - 15 })} className="flex size-12 items-center justify-center rounded-control border-2 border-ink text-ink disabled:opacity-40">
+            <button type="button" aria-label="15 minutes less" disabled={form.durationMin <= 15} onClick={() => set({ durationMin: form.durationMin - 15 })} className={stepper}>
               <Minus size={20} strokeWidth={1.75} aria-hidden="true" />
             </button>
             <output aria-live="polite" className="min-w-28 text-center t-time text-ink">
               {duration(form.durationMin)}
             </output>
-            <button type="button" aria-label="15 minutes more" disabled={form.durationMin >= 720} onClick={() => set({ durationMin: form.durationMin + 15 })} className="flex size-12 items-center justify-center rounded-control border-2 border-ink text-ink disabled:opacity-40">
+            <button type="button" aria-label="15 minutes more" disabled={form.durationMin >= 720} onClick={() => set({ durationMin: form.durationMin + 15 })} className={stepper}>
               <Plus size={20} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>

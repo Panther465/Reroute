@@ -8,7 +8,7 @@ import type { Place, TaskDraft, Trip } from '@/api/types'
 import { PlacePicker } from '@/components/PlacePicker'
 import { Button } from '@/components/ui/Button'
 import { Sheet } from '@/components/ui/Sheet'
-import { DurationTag, FixedTag, PriorityTag } from '@/components/ui/Tag'
+import { TaskFacts } from '@/components/ui/Tag'
 import { addTask, type EditOutcome } from '@/lib/actions'
 import { hhmm, lowerFirst } from '@/lib/format'
 import { localMinutes } from '@/lib/timeline'
@@ -45,11 +45,11 @@ function DraftCard({ item, index, trip, onPlace, onRemove }: { item: Item; index
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="t-title text-ink">{draft.title}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {draft.fixedStart && <FixedTag at={hhmm(localMinutes(draft.fixedStart, draft.fixedStart.slice(0, 10), trip.utcOffset))} />}
-            <DurationTag min={draft.durationMin} />
-            <PriorityTag priority={draft.priority} />
-          </div>
+          {/* What it understood, in words: "Fixed 10:00, 1 h, must do". */}
+          <TaskFacts
+            className="mt-1"
+            task={{ fixedStart: draft.fixedStart ? hhmm(localMinutes(draft.fixedStart, draft.fixedStart.slice(0, 10), trip.utcOffset)) : null, durationMin: draft.durationMin, priority: draft.priority }}
+          />
         </div>
         <button
           type="button"
@@ -220,7 +220,7 @@ export function AiPlannerSheet({ trip, open, onOpenChange, onAdded, initialText,
             rows={4}
             maxLength={2000}
             disabled={busy}
-            className="w-full resize-none rounded-control border-2 border-line bg-surface px-4 py-3 t-body text-ink placeholder:text-muted focus:border-green focus:outline-none"
+            className="w-full resize-none rounded-control border-2 border-muted bg-surface px-4 py-3 t-body text-ink placeholder:text-muted transition-colors duration-[var(--dur-quick)] focus-visible:border-focus"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && text.trim().length >= 3) {
                 e.preventDefault()

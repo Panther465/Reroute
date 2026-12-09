@@ -107,8 +107,11 @@ describe('the expense manager', () => {
     expect(screen.getByText('Food is the biggest cost: 91% (₹612.50).')).toBeTruthy()
     const lunch = screen.getByRole('button', { name: /Lunch at Truffles/ })
     expect(within(lunch).getByText('Needs a receipt')).toBeTruthy()
-    // The plan's estimate reads as one.
-    expect(within(screen.getByRole('button', { name: /Hotel to Whitefield/ })).getByText('~₹60')).toBeTruthy()
+    // The plan's estimate reads as one: the "~" says so, with no pill beside it, and its facts are words.
+    const ride = screen.getByRole('button', { name: /Hotel to Whitefield/ })
+    expect(within(ride).getByText('~₹60')).toBeTruthy()
+    expect(within(ride).getByText('Travel, cash, from the plan')).toBeTruthy()
+    expect(within(ride).queryByText('Estimate')).toBeNull()
     expect(screen.getByRole('button', { name: 'Claim ₹612.50 back' })).toBeTruthy()
     // No AI helper: no scanning, typing and the form still work.
     expect(screen.queryByRole('button', { name: 'Scan a receipt' })).toBeNull()

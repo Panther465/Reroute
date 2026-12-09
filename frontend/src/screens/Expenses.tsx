@@ -1,4 +1,4 @@
-import { CircleAlert, Download, FileText, Info, PencilLine, Plus, ReceiptText, ScanLine, Sparkles, TriangleAlert, Wallet } from 'lucide-react'
+import { CircleAlert, Download, FileText, Info, PencilLine, Plus, ReceiptText, ScanLine, Sparkles, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, ApiError } from '@/api/client'
@@ -12,6 +12,7 @@ import { Sheet } from '@/components/ui/Sheet'
 import { EmptyState, ErrorState, LoadingRegion, Skeleton } from '@/components/ui/States'
 import { Tag } from '@/components/ui/Tag'
 import { categoryOf, paise, paymentOf, shrinkPhoto } from '@/lib/expenses'
+import { tripDates } from '@/lib/format'
 import { useDocumentTitle, useOnline } from '@/lib/hooks'
 import { askRico, ricoKeepsMoney, useRicoMoneyNudge } from '@/lib/ricoMoney'
 import { native } from '@/lib/platform'
@@ -41,10 +42,21 @@ export async function saveDownload(path: string, fallbackName: string) {
 }
 
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-card border border-line bg-surface p-4 ${className}`}>{children}</div>
+  return <div className={`rounded-card border border-line bg-surface p-5 ${className}`}>{children}</div>
 }
 
-/** Spent so far, against the budget when there is one, and where the trip is heading. */
+// Small tertiary links (Set a budget, Ask Rico…): the tertiary button's underlined words at the small size, still in
+// a 48 px target, as on Plan. t-small comes after t-button in index.css, so it sets the size; font-bold keeps the weight.
+const smallLink = '-ml-2 t-small font-bold'
+// Small quiet buttons (Scan a receipt, Full report…): the quiet secondary button with its words at the small size.
+const quietSmall = 't-small font-bold'
+/** A small quiet button's icon: on a phone the words alone, so two such buttons keep to one line at 130% text. */
+const quietIcon = (Icon: LucideIcon) => <Icon size={16} strokeWidth={1.75} aria-hidden="true" className="max-sm:hidden" />
+
+/**
+ * The money at a glance (calm-ui.md 3): what's spent, big; one line for where the trip is heading; the budget once,
+ * here. What's left to claim is told in Claims, where it's acted on; Rico answers questions from a small link.
+ */
 function Overview({ book, onBudget }: { book: ExpenseBook; onBudget: () => void }) {
   const t = book.totals
   const b = book.budget
@@ -55,8 +67,11 @@ function Overview({ book, onBudget }: { book: ExpenseBook; onBudget: () => void 
     <Card>
       <p className="t-small text-ink-2">Spent so far</p>
       <p className="font-display text-[length:calc(2.25rem*var(--grow-display))] font-extrabold leading-tight text-ink tnum [font-stretch:87.5%]">{paise(t.spentPaise)}</p>
+      <p className="t-small text-ink-2 tnum">
+        Likely total for the trip <span className="font-bold text-ink">{paise(t.forecastPaise)}</span>
+      </p>
       {b?.totalPaise ? (
-        <div className="mt-2">
+        <div className="mt-4">
           <div
             role="progressbar"
             aria-label="Budget used"
@@ -64,38 +79,40 @@ function Overview({ book, onBudget }: { book: ExpenseBook; onBudget: () => void 
             aria-valuemax={100}
             aria-valuenow={share ?? 0}
             aria-valuetext={`${paise(t.spentPaise)} of ${paise(b.totalPaise)}`}
-            className="h-3 overflow-hidden rounded-full bg-sunken"
+            className="h-2 overflow-hidden rounded-full bg-sunken"
           >
             <div className={`h-full rounded-full ${over ? 'bg-red' : heading ? 'bg-yellow' : 'bg-green'}`} style={{ width: `${share}%` }} />
           </div>
           <p className="mt-2 t-small text-ink-2 tnum">
             {over ? `${paise(t.spentPaise - b.totalPaise)} over the ${paise(b.totalPaise)} budget` : `${paise(b.totalPaise - t.spentPaise)} left of ${paise(b.totalPaise)}`}
+            {heading ? ', and the trip is likely to go over it' : ''}
           </p>
         </div>
-      ) : (
-        <Button variant="tertiary" size="md" className="-ml-2 mt-1" onClick={onBudget}>
-          {b ? 'Add a total budget' : 'Set a budget'}
+      ) : null}
+      {/* The budget, set once and here. */}
+      <p className="mt-1">
+        <Button variant="tertiary" size="md" className={smallLink} onClick={onBudget}>
+          {!b ? 'Set a budget' : b.totalPaise ? 'Change the budget' : 'Add a total budget'}
         </Button>
-      )}
-      <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 tnum">
-        <div>
-          <dt className="t-small text-ink-2">The trip will likely cost</dt>
-          <dd className="t-title text-ink">{paise(t.forecastPaise)}</dd>
-        </div>
-        <div>
-          <dt className="t-small text-ink-2">Still planned</dt>
-          <dd className="t-title text-ink">{paise(t.upcomingPaise)}</dd>
-        </div>
-        <div>
-          <dt className="t-small text-ink-2">Ready to claim</dt>
-          <dd className="t-title text-ink">{paise(t.toClaimPaise)}</dd>
-        </div>
-        <div>
-          <dt className="t-small text-ink-2">The office owes you</dt>
-          <dd className="t-title text-ink">{paise(t.owedToYouPaise)}</dd>
-        </div>
-      </dl>
+      </p>
     </Card>
+  )
+}
+
+/** Rico answers questions about the money: small links under the figures, with his sparkle. */
+function AskRico({ book }: { book: ExpenseBook }) {
+  if (!ricoKeepsMoney) return null
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-x-4">
+      <Button variant="tertiary" size="md" className={smallLink} icon={<Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />} onClick={() => askRico('How much have I spent so far?')}>
+        Ask Rico about my spending
+      </Button>
+      {book.budget?.totalPaise ? (
+        <Button variant="tertiary" size="md" className={smallLink} onClick={() => askRico('Am I on budget?')}>
+          Am I on budget?
+        </Button>
+      ) : null}
+    </p>
   )
 }
 
@@ -103,7 +120,7 @@ function Alerts({ alerts, onShow }: { alerts: ExpenseAlert[]; onShow: (ids: stri
   if (!alerts.length) return null
   const look = { danger: ['bg-red-tint text-red-ink', CircleAlert], warn: ['bg-yellow text-on-yellow', TriangleAlert], info: ['bg-sunken text-ink', Info] } as const
   return (
-    <section aria-labelledby="alerts-h" className="mt-6">
+    <section aria-labelledby="alerts-h" className="mt-4">
       <h2 id="alerts-h" className="sr-only">
         Needs your attention
       </h2>
@@ -113,7 +130,8 @@ function Alerts({ alerts, onShow }: { alerts: ExpenseAlert[]; onShow: (ids: stri
           return (
             <li key={i} className={`flex flex-wrap items-start gap-x-3 gap-y-1 rounded-card px-4 py-3 ${cls}`}>
               <Icon size={20} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <p className="min-w-0 flex-1 t-small font-bold">{a.text}</p>
+              {/* Bold only when it's a warning; a reminder ("Confirm what you paid for 4 rides…") reads at a normal weight. */}
+              <p className={`min-w-0 flex-1 t-small ${a.level === 'info' ? '' : 'font-bold'}`}>{a.text}</p>
               {!!a.expenseIds?.length && (
                 <button type="button" onClick={() => onShow(a.expenseIds ?? [])} className="min-h-12 -my-3 rounded-control px-2 t-small font-bold underline underline-offset-4">
                   Show
@@ -175,11 +193,11 @@ function AddBar({ trip, scanning, onStart }: { trip: Trip; scanning: boolean; on
   }
 
   return (
-    <section aria-labelledby="add-h" className="mt-6">
+    <section aria-labelledby="add-h" className="mt-8 lg:mt-10">
       <h2 id="add-h" className="t-title text-ink">
         Add an expense
       </h2>
-      <form onSubmit={parse} className="mt-2 flex gap-2">
+      <form onSubmit={parse} className="mt-3 flex gap-2">
         <label htmlFor="expense-line" className="sr-only">
           Type an expense, like Lunch 350 cash
         </label>
@@ -205,16 +223,17 @@ function AddBar({ trip, scanning, onStart }: { trip: Trip; scanning: boolean; on
           Say what, how much and how you paid. Reroute fills in the rest, and remembers how you file each shop.
         </p>
       )}
+      {/* The other two ways in: small quiet buttons on one line, so they never compete with Add. */}
       <div className="mt-3 flex flex-wrap gap-2">
         {scanning && (
           <>
             <input ref={file} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void scan(e.target.files?.[0])} />
-            <Button variant="secondary" size="md" loading={busy === 'scan'} loadingLabel="Reading the receipt…" disabled={!online || busy !== null} icon={<ScanLine size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => file.current?.click()}>
+            <Button variant="secondary" size="md" className={quietSmall} loading={busy === 'scan'} loadingLabel="Reading…" disabled={!online || busy !== null} icon={quietIcon(ScanLine)} onClick={() => file.current?.click()}>
               Scan a receipt
             </Button>
           </>
         )}
-        <Button variant="secondary" size="md" disabled={!online || busy !== null} icon={<PencilLine size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => onStart({ draft: null })}>
+        <Button variant="secondary" size="md" className={quietSmall} disabled={!online || busy !== null} icon={quietIcon(PencilLine)} onClick={() => onStart({ draft: null })}>
           Fill it in
         </Button>
       </div>
@@ -227,11 +246,11 @@ function Breakdown({ book }: { book: ExpenseBook }) {
   const total = rows.reduce((s, r) => s + r.paise, 0)
   if (!total) return null
   return (
-    <section aria-labelledby="by-h" className="mt-8">
+    <section aria-labelledby="by-h" className="mt-8 lg:mt-10">
       <h2 id="by-h" className="t-title text-ink">
         Where it goes
       </h2>
-      <ul className="mt-3 flex flex-col gap-3">
+      <ul className="mt-3 flex flex-col gap-4">
         {rows.map((r) => {
           const c = categoryOf(r.key as Expense['category'])
           const pct = Math.round((100 * r.paise) / total)
@@ -242,8 +261,8 @@ function Breakdown({ book }: { book: ExpenseBook }) {
                   <c.Icon size={16} strokeWidth={1.75} aria-hidden="true" className="text-muted" />
                   {c.label}
                 </span>
-                <span className="text-ink-2 tnum">
-                  {paise(r.paise)} · {pct}%
+                <span className="whitespace-nowrap text-ink-2 tnum">
+                  {paise(r.paise)}, {pct}%
                 </span>
               </div>
               <div aria-hidden="true" className="mt-1 h-2 overflow-hidden rounded-full bg-sunken">
@@ -274,31 +293,42 @@ const FLAG_TAGS = {
   possible_duplicate: { tone: 'yellow', text: 'Possible duplicate' },
 } as const
 
+/** A way to pay inside a sentence: "cash", "card", but "UPI" and "Reroute wallet" keep their capitals. */
+export const paidWith = (label: string) => (/^[A-Z]{2}|^Reroute/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1))
+
+/** An expense's facts as one line of words (calm-ui.md 2.3): "Travel, cash, from the plan", "Food, card, receipt
+ * attached". The tags under it are for states only (needs a receipt, over the limit, claimed…). */
+function expenseFacts(e: Expense) {
+  const from = e.source === 'booking' ? 'from a booking' : e.source === 'plan' ? 'from the plan' : null
+  return [categoryOf(e.category).label, paidWith(paymentOf(e.payment).label), from, e.hasReceipt ? 'receipt attached' : null, e.reimbursable ? null : 'not claimed'].filter(Boolean).join(', ')
+}
+
 function Row({ e, highlighted, onOpen }: { e: Expense; highlighted: boolean; onOpen: () => void }) {
   const c = categoryOf(e.category)
-  const p = paymentOf(e.payment)
-  const from = e.source === 'booking' ? 'Booking' : e.source === 'plan' ? 'From the plan' : null
+  // The "~" on the amount already says it's an estimate: no pill for it too.
+  const flags = e.flags.filter((f) => !(f === 'estimate' && e.estimate))
   return (
     <li data-expense={e.expenseId}>
       <button
         type="button"
         onClick={onOpen}
-        className={`flex w-full items-start gap-3 px-4 py-3 text-left [@media(hover:hover)]:hover:bg-sunken/60 ${highlighted ? 'bg-blue-tint' : ''}`}
+        className={`flex w-full items-start gap-3 px-4 py-3.5 text-left [@media(hover:hover)]:hover:bg-sunken/60 ${highlighted ? 'bg-blue-tint' : ''}`}
       >
-        <span aria-hidden="true" className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken text-ink-2">
+        {/* The kind's icon one title line tall, as on Plan's rows, so the title has the room. */}
+        <span aria-hidden="true" className="flex h-[1lh] shrink-0 items-center t-body text-ink-2">
           <c.Icon size={20} strokeWidth={1.75} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block t-body font-bold text-ink [overflow-wrap:anywhere]">{e.title}</span>
-          <span className="block t-small text-ink-2">
-            {c.label} · {p.label}
-            {from ? ` · ${from}` : ''}
-            {e.hasReceipt ? ' · Receipt' : ''}
-            {!e.reimbursable ? ' · Not claimed' : ''}
+          {/* The title and the amount on one line, the amount in its own column on the right. */}
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 t-body font-bold text-ink [overflow-wrap:anywhere]">{e.title}</span>
+            <span className={`shrink-0 t-body font-bold tnum ${e.estimate ? 'text-ink-2' : 'text-ink'}`}>{e.estimate ? `~${paise(e.amountPaise)}` : paise(e.amountPaise)}</span>
+            {e.estimate && <span className="sr-only">, the plan’s estimate</span>}
           </span>
-          {(e.flags.length > 0 || e.claimStatus) && (
-            <span className="mt-1 flex flex-wrap gap-1">
-              {e.flags.map((f) => (
+          <span className="block t-small text-ink-2">{expenseFacts(e)}</span>
+          {(flags.length > 0 || e.claimStatus) && (
+            <span className="mt-2 flex flex-wrap gap-1">
+              {flags.map((f) => (
                 <Tag key={f} tone={FLAG_TAGS[f].tone}>
                   {FLAG_TAGS[f].text}
                   {f === 'over_limit' && e.overByPaise ? ` by ${paise(e.overByPaise)}` : ''}
@@ -308,7 +338,6 @@ function Row({ e, highlighted, onOpen }: { e: Expense; highlighted: boolean; onO
             </span>
           )}
         </span>
-        <span className={`shrink-0 t-body font-bold tnum ${e.estimate ? 'text-ink-2' : 'text-ink'}`}>{e.estimate ? `~${paise(e.amountPaise)}` : paise(e.amountPaise)}</span>
       </button>
     </li>
   )
@@ -320,26 +349,29 @@ function List({ book, highlight, onOpen }: { book: ExpenseBook; highlight: Set<s
     for (const e of book.items) by.set(e.day, [...(by.get(e.day) ?? []), e])
     return [...by.entries()]
   }, [book.items])
+  const estimates = book.items.some((e) => e.estimate)
   if (!days.length)
     return (
-      <div className="mt-8">
+      <div className="mt-8 lg:mt-0">
         <EmptyState title="No expenses yet" body="Add what you spend as you go. Bookings and the plan’s fares come in by themselves." />
       </div>
     )
   return (
-    <section aria-labelledby="list-h" className="mt-8">
+    <section aria-labelledby="list-h" className="mt-8 lg:mt-0">
       <h2 id="list-h" className="t-title text-ink">
         Day by day
       </h2>
-      <div className="mt-3 flex flex-col gap-4">
+      {/* The pill each estimate had is gone: a line says once what the "~" means. */}
+      {estimates && <p className="t-small text-muted">A “~” marks the plan’s estimate. Tap it to confirm what you paid.</p>}
+      <div className="mt-3 flex flex-col gap-6">
         {days.map(([day, items]) => (
           <section key={day} aria-label={dayLabel(day)}>
-            <h3 className="flex items-baseline justify-between px-1 t-small font-bold text-ink-2">
+            <h3 className="flex items-baseline justify-between gap-3 px-1 t-small font-bold text-ink-2">
               <span>
                 {dayLabel(day)}
                 {day > book.totals.today ? ', planned' : day === book.totals.today ? ', today' : ''}
               </span>
-              <span className="tnum">{paise(items.reduce((s, e) => s + e.amountPaise, 0))}</span>
+              <span className="shrink-0 tnum">{paise(items.reduce((s, e) => s + e.amountPaise, 0))}</span>
             </h3>
             <ul className="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {items.map((e) => (
@@ -434,19 +466,35 @@ function Claims({ book, onClaim }: { book: ExpenseBook; onClaim: () => void }) {
       setBusy(null)
     }
   }
+  const t = book.totals
   return (
-    <section aria-labelledby="claims-h" className="mt-8">
+    <section aria-labelledby="claims-h" className="mt-8 lg:mt-10">
       <h2 id="claims-h" className="t-title text-ink">
         Claims
       </h2>
-      <p className="mt-1 t-small text-ink-2">Send your office what it owes you, with a report and the receipts.</p>
-      {book.totals.toClaimPaise > 0 && (
-        <Button className="mt-3" icon={<Wallet size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={onClaim}>
-          {`Claim ${paise(book.totals.toClaimPaise)} back`}
+      <p className="t-small text-ink-2">Send your office what it owes you, with a report and the receipts.</p>
+      {/* The claim figures, here where they're acted on: a short list, the amounts in a column on the right. */}
+      <dl className="mt-3 flex flex-col gap-1 t-small tnum">
+        {(
+          [
+            ['Still planned', t.upcomingPaise],
+            ['Ready to claim', t.toClaimPaise],
+            ['The office owes you', t.owedToYouPaise],
+          ] as const
+        ).map(([term, value]) => (
+          <div key={term} className="flex items-baseline justify-between gap-3">
+            <dt className="text-ink-2">{term}</dt>
+            <dd className="font-bold text-ink">{paise(value)}</dd>
+          </div>
+        ))}
+      </dl>
+      {t.toClaimPaise > 0 && (
+        <Button variant="secondary" size="md" className="mt-4" icon={<Wallet size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={onClaim}>
+          {`Claim ${paise(t.toClaimPaise)} back`}
         </Button>
       )}
       {book.claims.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-3">
+        <ul className="mt-4 flex flex-col gap-3">
           {book.claims.map((c) => (
             <li key={c.claimId}>
               <Card>
@@ -459,24 +507,25 @@ function Claims({ book, onClaim }: { book: ExpenseBook; onClaim: () => void }) {
                   </div>
                   <Tag tone={c.status === 'reimbursed' ? 'green' : 'blue'}>{c.status === 'reimbursed' ? 'Paid back' : 'Sent'}</Tag>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <ButtonLink to={`/expenses/report?claim=${c.claimId}`} variant="secondary" size="md" icon={<FileText size={20} strokeWidth={1.75} aria-hidden="true" />}>
+                <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1">
+                  <ButtonLink to={`/expenses/report?claim=${c.claimId}`} variant="secondary" size="md" className={quietSmall} icon={quietIcon(FileText)}>
                     Report
                   </ButtonLink>
                   <Button
                     variant="secondary"
                     size="md"
-                    icon={<Download size={20} strokeWidth={1.75} aria-hidden="true" />}
+                    className={quietSmall}
+                    icon={quietIcon(Download)}
                     onClick={() => void saveDownload(`/v1/trips/${book.tripId}/expenses/export.csv?claimId=${c.claimId}`, `reroute-expenses-${c.reference}.csv`).catch(() => showToast({ title: "Couldn't download it. Try again." }))}
                   >
                     CSV
                   </Button>
                   {c.status === 'submitted' && (
                     <>
-                      <Button variant="tertiary" size="md" loading={busy === `reimbursed:${c.claimId}`} loadingLabel="Saving…" disabled={busy !== null} onClick={() => void act(c, 'reimbursed')}>
+                      <Button variant="tertiary" size="md" className="t-small font-bold" loading={busy === `reimbursed:${c.claimId}`} loadingLabel="Saving…" disabled={busy !== null} onClick={() => void act(c, 'reimbursed')}>
                         Mark paid back
                       </Button>
-                      <Button variant="tertiary" size="md" loading={busy === `withdraw:${c.claimId}`} loadingLabel="Withdrawing…" disabled={busy !== null} onClick={() => void act(c, 'withdraw')}>
+                      <Button variant="tertiary" size="md" className="t-small font-bold" loading={busy === `withdraw:${c.claimId}`} loadingLabel="Withdrawing…" disabled={busy !== null} onClick={() => void act(c, 'withdraw')}>
                         Withdraw
                       </Button>
                     </>
@@ -487,6 +536,21 @@ function Claims({ book, onClaim }: { book: ExpenseBook; onClaim: () => void }) {
           ))}
         </ul>
       )}
+      {/* The whole trip for the office, side by side and quiet. */}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <ButtonLink to="/expenses/report" variant="secondary" size="md" className={quietSmall} icon={quietIcon(ReceiptText)}>
+          Full report
+        </ButtonLink>
+        <Button
+          variant="secondary"
+          size="md"
+          className={quietSmall}
+          icon={quietIcon(Download)}
+          onClick={() => void saveDownload(`/v1/trips/${book.tripId}/expenses/export.csv`, 'reroute-expenses.csv').catch(() => showToast({ title: "Couldn't download it. Try again." }))}
+        >
+          Download CSV
+        </Button>
+      </div>
     </section>
   )
 }
@@ -535,7 +599,8 @@ export default function Expenses() {
         </h1>
         {trip.data && (
           <p className="mt-1 t-body text-ink-2">
-            {trip.data.cityName}, {trip.data.startDate === trip.data.endDate ? shortDay(trip.data.startDate) : `${shortDay(trip.data.startDate)} to ${shortDay(trip.data.endDate)}`}
+            {/* Said the way Plan says it, "Bengaluru, 14 to 15 October", kept whole after the city's comma. */}
+            {trip.data.cityName}, {tripDates(trip.data.startDate, trip.data.endDate)}
           </p>
         )}
       </div>
@@ -557,9 +622,9 @@ export default function Expenses() {
       <div className="mx-auto max-w-[560px] px-5 pb-10 pt-6">
         {header}
         <LoadingRegion label="Loading your expenses">
-          <Skeleton className="mt-6 h-48 w-full rounded-card" />
-          <Skeleton className="mt-6 h-24 w-full rounded-card" />
-          <Skeleton className="mt-6 h-64 w-full rounded-card" />
+          <Skeleton className="mt-6 h-40 w-full rounded-card" />
+          <Skeleton className="mt-8 h-24 w-full rounded-card" />
+          <Skeleton className="mt-8 h-64 w-full rounded-card" />
         </LoadingRegion>
       </div>
     )
@@ -583,47 +648,15 @@ export default function Expenses() {
           <div className="mt-6">
             <Overview book={book} onBudget={() => setBudgetOpen(true)} />
           </div>
-          {ricoKeepsMoney && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="secondary" size="md" icon={<Sparkles size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => askRico('How much have I spent so far?')}>
-                Ask Rico about my spending
-              </Button>
-              {book.budget?.totalPaise ? (
-                <Button variant="tertiary" size="md" onClick={() => askRico('Am I on budget?')}>
-                  Am I on budget?
-                </Button>
-              ) : null}
-            </div>
-          )}
+          <AskRico book={book} />
           <Alerts alerts={book.alerts} onShow={show} />
           <AddBar trip={trip.data} scanning={book.scanning} onStart={open} />
           <Breakdown book={book} />
           <Claims book={book} onClaim={() => setClaimOpen(true)} />
-          <section aria-labelledby="tools-h" className="mt-8">
-            <h2 id="tools-h" className="sr-only">
-              Budget and reports
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="md" onClick={() => setBudgetOpen(true)}>
-                {book.budget ? 'Change the budget' : 'Set a budget'}
-              </Button>
-              <ButtonLink to="/expenses/report" variant="secondary" size="md" icon={<ReceiptText size={20} strokeWidth={1.75} aria-hidden="true" />}>
-                Full report
-              </ButtonLink>
-              <Button
-                variant="secondary"
-                size="md"
-                icon={<Download size={20} strokeWidth={1.75} aria-hidden="true" />}
-                onClick={() => void saveDownload(`/v1/trips/${book.tripId}/expenses/export.csv`, 'reroute-expenses.csv').catch(() => showToast({ title: "Couldn't download it. Try again." }))}
-              >
-                Download CSV
-              </Button>
-            </div>
-          </section>
         </div>
         <div className="lg:mt-6">
           <List book={book} highlight={highlight} onOpen={(e) => open({ expense: e })} />
-          <Button variant="tertiary" size="md" className="-ml-2 mt-4" icon={<Plus size={20} strokeWidth={1.75} aria-hidden="true" />} disabled={!online} onClick={() => open({ draft: null })}>
+          <Button variant="tertiary" size="md" className="-ml-2 mt-3" icon={<Plus size={20} strokeWidth={1.75} aria-hidden="true" />} disabled={!online} onClick={() => open({ draft: null })}>
             Add another
           </Button>
         </div>

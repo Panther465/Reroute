@@ -56,7 +56,7 @@ test('track the demo day’s expenses, set a limit, and claim them back', async 
   await sheet.getByRole('button', { name: 'Add the expense' }).click()
   const lunch = main.getByRole('button', { name: /Lunch at Truffles/ })
   await expect(lunch).toBeVisible()
-  await expect(lunch).toContainText('Receipt')
+  await expect(lunch).toContainText('receipt attached')
   await expect(lunch).not.toContainText('Needs a receipt')
 
   // The office allows ₹800 a day for food.

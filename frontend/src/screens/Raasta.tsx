@@ -1,4 +1,4 @@
-import { Hotel, MapPin, Plus, Search } from 'lucide-react'
+import { ChevronRight, Hotel, MapPin, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError } from '@/api/client'
@@ -11,8 +11,7 @@ import { AutoRickshaw, ModeIcon, MODE_META, modeTextClass } from '@/components/i
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Field, FieldError } from '@/components/ui/Field'
 import { Banner, EmptyState, ErrorState, LoadingRegion, Skeleton } from '@/components/ui/States'
-import { Tag } from '@/components/ui/Tag'
-import { rupees } from '@/lib/format'
+import { rupees, unbroken } from '@/lib/format'
 import { useDocumentTitle, useIsDesktop, useOnline, useTripClock } from '@/lib/hooks'
 import { T, useTl } from '@/lib/i18n'
 import { localMinutes } from '@/lib/timeline'
@@ -22,28 +21,30 @@ function distanceLabel(m: number) {
   return m < 1000 ? `${Math.round(m / 50) * 50} m` : `${(m / 1000).toFixed(1)} km`
 }
 
-function OptionRow({ o, extra }: { o: RaastaLegOption; extra?: boolean }) {
+/**
+ * A route that serves the search: where to board and get off, then its facts as one line of words (calm-ui.md 2.3),
+ * "Shared auto, about ₹30 a person, about every 10 min, last one around 21:00, walk about 4 min, then 6 min", and its
+ * state as the one tag. The line flows like a sentence; only a number keeps its unit ("10 min") on a narrow phone.
+ */
+function OptionRow({ o }: { o: RaastaLegOption }) {
+  const min = (n: number) => unbroken(`${n} min`)
+  const facts = [MODE_META[o.vehicleType].label, `about ${rupees(o.fareInr)} a person`, `about every ${min(o.frequencyMin)}`, `last one around ${o.lastTrip}`, `walk about ${min(o.walkFromMin)}, then ${min(o.walkToMin)}`, o.sample ? 'sample route' : null]
   return (
     <li>
       <Link to={`/raasta/route/${o.routeId}`} className="flex items-start gap-3 px-4 py-4 [@media(hover:hover)]:hover:bg-sunken/60">
-        <ModeIcon mode={o.vehicleType} size={24} className={`mt-0.5 shrink-0 ${modeTextClass(o.vehicleType)}`} />
+        {/* One title line tall, so the icon sits on the title's line at any text size. */}
+        <span className="flex h-[1lh] shrink-0 items-center t-title">
+          <ModeIcon mode={o.vehicleType} size={24} className={modeTextClass(o.vehicleType)} />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block t-title text-ink">
             {o.board.name} to {o.alight.name}
           </span>
-          <span className="mt-1 flex flex-wrap gap-x-3 t-small text-ink-2 tnum">
-            <span>{MODE_META[o.vehicleType].label}</span>
-            <span>About {rupees(o.fareInr)} a person</span>
-            <span>About every {o.frequencyMin} min</span>
-            <span>Last one around {o.lastTrip}</span>
-            <span>
-              Walk about {o.walkFromMin} min, then {o.walkToMin} min
-            </span>
+          <span className="block t-small text-ink-2 tnum">
+            {facts.filter(Boolean).join(', ')}
           </span>
           <span className="mt-2 flex flex-wrap gap-2">
             <StatusTag status={o.status} />
-            {extra && <Tag tone="grey-outline">Shown as an extra</Tag>}
-            {o.sample && <Tag tone="grey-outline">Sample route</Tag>}
           </span>
         </span>
       </Link>
@@ -157,31 +158,36 @@ export default function RaastaHome() {
       <h1 tabIndex={-1} className="t-display-1 text-ink">
         <T k="Raasta" />
       </h1>
-      <p className="measure mt-1 t-body text-ink-2">Shared autos, e-rickshaws and tempos, mapped and checked by riders. Reroute uses the verified ones when it plans your day: they're often the cheapest way across town.</p>
+      {/* One muted line, so the search and its green Find routes are on a phone's first screen. */}
+      <p className="measure mt-1 t-small text-muted">Shared autos, e-rickshaws and tempos, checked by riders.</p>
       {!online && (
         <div className="mt-4">
           <Banner tone="offline">You're offline. Routes you've already opened still work.</Banner>
         </div>
       )}
+      {/* The whole card is the one control: a tap fills the form with the next leg and searches. Its name says so
+          ("Find routes for your next leg, leave 08:50, Majestic to Whitefield", the visible words kept whole inside it
+          for voice control); the form's own button stays the only "Find routes" on the screen. */}
       {next && (
         <button
           type="button"
           onClick={searchNext}
           disabled={!online || searching}
-          className="mt-6 flex w-full items-center gap-3 rounded-card border border-green bg-surface p-4 text-left transition-colors duration-[var(--dur-quick)] [@media(hover:hover)]:hover:enabled:bg-green-tint active:enabled:bg-green-tint disabled:opacity-60"
+          className="mt-4 flex w-full items-center gap-3 rounded-card border border-green bg-surface p-4 text-left transition-colors duration-[var(--dur-quick)] [@media(hover:hover)]:hover:enabled:bg-green-tint active:enabled:bg-green-tint disabled:opacity-60"
         >
           <AutoRickshaw size={28} className="shrink-0 text-green" />
           <span className="min-w-0 flex-1">
+            <span className="sr-only">Find routes for </span>
             <span className="block t-caption text-green-ink">Your next leg, leave {next.leaveBy}</span>
             <span className="block t-title text-ink">
               {next.a.area} to {next.b.area}
             </span>
           </span>
-          <span className="t-small font-bold text-ink underline decoration-2 underline-offset-4">Find routes</span>
+          <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ink-2" />
         </button>
       )}
 
-      <form className="mt-6 rounded-card border border-line bg-surface p-5" role="search" onSubmit={find}>
+      <form className={`${next ? 'mt-4' : 'mt-6'} rounded-card border border-line bg-surface p-5`} role="search" onSubmit={find}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tl('Where from?').text} labelLang={tl('Where from?').lang} value={from} onChange={(e) => setFrom(e.target.value)} autoComplete="off" hint={city === 'bengaluru' ? 'A stand or area, like Koramangala' : 'A stand or an area'} />
           <Field label={tl('Where to?').text} labelLang={tl('Where to?').lang} value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" hint={city === 'bengaluru' ? 'Like Jayanagar' : undefined} />
@@ -193,7 +199,7 @@ export default function RaastaHome() {
       </form>
 
       {results && (
-        <section className="mt-8" aria-labelledby="results-h" aria-live="polite">
+        <section className="mt-8 lg:mt-10" aria-labelledby="results-h" aria-live="polite">
           <h2 id="results-h" className="t-display-2 text-ink">
             {results.data.items.length ? `${results.data.items.length} ${results.data.items.length === 1 ? 'route' : 'routes'}` : 'No checked routes yet'}
           </h2>
@@ -214,17 +220,19 @@ export default function RaastaHome() {
               <p className="t-small text-ink-2">Riders added these but they aren't verified, or nobody has confirmed them lately. Ask at the stand.</p>
               <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
                 {results.data.extras.map((o) => (
-                  <OptionRow key={o.routeId} o={o} extra />
+                  <OptionRow key={o.routeId} o={o} />
                 ))}
               </ul>
             </>
           )}
+          {/* Nothing at all: the heading has said so, so one line says what to do, with a quiet way to do it. */}
           {results.data.items.length === 0 && results.data.extras.length === 0 && (
-            <EmptyState title="Nobody has added this route yet" body="If you know the shared auto or e-rickshaw, add it. Riders check every route before it's verified." action={
-                <ButtonLink to="/raasta/add">
-                  <T k="Add a route" />
-                </ButtonLink>
-              } />
+            <>
+              <p className="measure mt-4 t-body text-ink-2">Nobody has added this route yet. If you know the shared auto or e-rickshaw, add it: riders check every route before it's verified.</p>
+              <ButtonLink to="/raasta/add" variant="secondary" size="md" className="mt-4" icon={<Plus size={20} strokeWidth={1.75} aria-hidden="true" />}>
+                <T k="Add a route" />
+              </ButtonLink>
+            </>
           )}
         </section>
       )}
@@ -272,8 +280,9 @@ export default function RaastaHome() {
         )}
       </section>
 
-      <div className="mt-8 lg:mt-6">
-        <ButtonLink to="/raasta/add" variant="primary" icon={<Plus size={20} strokeWidth={1.75} aria-hidden="true" />}>
+      {/* Quiet: Find routes is the one green button here. */}
+      <div className="mt-4">
+        <ButtonLink to="/raasta/add" variant="secondary" size="md" icon={<Plus size={20} strokeWidth={1.75} aria-hidden="true" />}>
           <T k="Add a route" />
         </ButtonLink>
       </div>

@@ -51,7 +51,7 @@ export function TellThemSheet({ open, onOpenChange, message, title = 'Tell them 
         onChange={(e) => setText(e.target.value)}
         rows={4}
         maxLength={600}
-        className="w-full resize-none rounded-control border-2 border-line bg-surface px-4 py-3 t-body text-ink placeholder:text-muted focus:border-green focus:outline-none"
+        className="w-full resize-none rounded-control border-2 border-muted bg-surface px-4 py-3 t-body text-ink placeholder:text-muted transition-colors duration-[var(--dur-quick)] focus-visible:border-focus"
       />
       <p className="mt-2 t-small text-ink-2">Reroute sends nothing itself: you choose who gets it, and how.</p>
     </Sheet>

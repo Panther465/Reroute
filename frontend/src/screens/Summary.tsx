@@ -1,4 +1,5 @@
 import { Circle, CircleCheck } from 'lucide-react'
+import { Link } from 'react-router'
 import { useCurrentTripId, useSummary, useTrip } from '@/api/queries'
 import type { Summary as SummaryData } from '@/api/types'
 import { BackButton, useBack } from '@/components/BackButton'
@@ -15,13 +16,13 @@ import { PushedScreen } from './LegDetail'
 function MiniLine({ summary }: { summary: SummaryData }) {
   const names = summary.legs.length ? [summary.legs[0].fromName, ...summary.legs.map((l) => l.toName)] : []
   return (
-    // On a narrow phone the line scrolls sideways; its right edge fades, so the stops further along are expected.
-    <ol className="relative flex items-start overflow-x-auto rounded-tag pb-2 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]" aria-label="Stops today" tabIndex={0}>
+    // On a narrow phone the line wraps onto another row, each row starting at a stop, so every stop of the day shows.
+    <ol className="flex flex-wrap items-start gap-y-4" aria-label="Stops today">
       {names.map((name, i) => {
         const leg = summary.legs[i]
         return (
-          <li key={i} className="flex min-w-0 shrink-0 items-start">
-            <div className="flex w-20 flex-col items-center text-center">
+          <li key={i} className="flex min-w-0 items-start">
+            <div className="flex min-w-20 flex-col items-center px-1 text-center">
               <span aria-hidden="true" className="mt-1 flex size-4 items-center justify-center rounded-full border-[3px] border-ink bg-surface" />
               <span className="mt-2 t-small text-ink-2">{name}</span>
             </div>
@@ -101,12 +102,13 @@ export default function Summary() {
         <MiniLine summary={s} />
       </div>
 
-      <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-12">
-      <section className="mt-6" aria-labelledby="done-h">
+      {/* One rhythm (calm-ui.md 2.7): 32 px between sections on a phone, 40 px on a desktop. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-12">
+      <section className="mt-8 lg:mt-10" aria-labelledby="done-h">
         <h2 id="done-h" className="t-title text-ink">
-          Done today
+          {s.tasks.length > 0 && s.tasks.every((t) => t.state === 'done') ? 'Done today' : 'Your tasks today'}
         </h2>
-        <ul className="mt-3 flex flex-col gap-3">
+        <ul className="mt-4 flex flex-col gap-4">
           {s.tasks.map((task) => (
             <li key={task.taskId} className="flex items-start gap-3">
               {task.state === 'done' ? <CircleCheck size={20} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-green" /> : <Circle size={20} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />}
@@ -131,11 +133,12 @@ export default function Summary() {
         </ul>
       </section>
 
-      <div className="mt-8 lg:mt-6">
+      <div className="mt-8 lg:mt-10">
         <ExpenseSlip summary={s} offset={offset} />
-        <ButtonLink to="/expenses" variant="tertiary" size="md" className="-ml-2 mt-3">
+        {/* A small link under the slip, left with the page's column, not a centred button. */}
+        <Link to="/expenses" className="-ml-1 mt-2 inline-flex min-h-12 items-center rounded-control px-1 t-small font-bold text-ink underline decoration-2 underline-offset-4 [@media(hover:hover)]:hover:bg-sunken">
           All your expenses, receipts and claims
-        </ButtonLink>
+        </Link>
       </div>
       </div>
     </PushedScreen>

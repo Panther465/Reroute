@@ -95,21 +95,24 @@ export function DemoPanel({ trip, onLate, inTopBar = false }: { trip: Trip | und
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      {/* data-demo-bar: product screenshots leave the demo chrome out. On a phone it spans the screen, its words in
-          line with the page's column (560 px wide, 20 px in) on a tablet. */}
+      {/* data-demo-bar: product screenshots leave the demo chrome out. The demo time and Simulate read as one quiet unit
+          in caption-size words (calm-ui.md 3): beside the tabs on a desktop, after a hairline; on a phone a slim bar
+          across the top of the page, its words in line with the page's column (560 px wide, 20 px in) on a tablet. */}
       <div
         data-demo-bar=""
-        className={inTopBar ? 'ml-auto flex items-center gap-2' : 'flex min-h-12 items-center justify-between gap-3 border-b border-line bg-sunken px-[max(1.25rem,calc((100%_-_520px)/2))]'}
+        className={inTopBar ? 'ml-auto flex items-center gap-1' : 'flex h-10 items-center justify-between gap-3 border-b border-line bg-sunken px-[max(1.25rem,calc((100%_-_520px)/2))]'}
       >
-        <p className="whitespace-nowrap t-small text-ink-2 tnum">
-          <span className="font-bold text-ink">Demo</span> time {hhmm(clock)}
+        <p className="whitespace-nowrap t-caption font-normal text-muted tnum">
+          Demo time <span className="text-ink-2">{hhmm(clock)}</span>
         </p>
+        {inTopBar && <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />}
         <Popover.Trigger asChild>
+          {/* The phone's bar is 40 px; the button's reach is 48 px all the same (the strip above and below it). */}
           <button
             type="button"
-            className="-mr-2 inline-flex min-h-12 items-center gap-2 rounded-control px-3 t-small font-bold text-ink transition-colors duration-[var(--dur-quick)] [@media(hover:hover)]:hover:bg-surface active:bg-surface"
+            className={`relative -mr-2 inline-flex items-center gap-1.5 rounded-control px-2 t-caption text-ink-2 transition-colors duration-[var(--dur-quick)] [@media(hover:hover)]:hover:bg-surface [@media(hover:hover)]:hover:text-ink active:bg-surface ${inTopBar ? 'min-h-12' : "min-h-10 after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"}`}
           >
-            <SlidersHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
+            <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />
             {/* In a laptop's top bar the icon alone, until there's room for the word. */}
             <span className={inTopBar ? 'sr-only xl:not-sr-only' : undefined}>Simulate</span>
           </button>

@@ -9,11 +9,40 @@ import { Button } from '@/components/ui/Button'
 import { ErrorState, LoadingRegion, Skeleton } from '@/components/ui/States'
 import { categoryOf, paise, paymentOf } from '@/lib/expenses'
 import { useDocumentTitle } from '@/lib/hooks'
+import { unbroken } from '@/lib/format'
 import { isNative } from '@/lib/platform'
 import { showToast } from '@/lib/store'
-import { saveDownload } from './Expenses'
+import { paidWith, saveDownload } from './Expenses'
 
 const shortDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+/** "14 Oct", for a phone's row: the year is in the report's header. */
+const dayOnly = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** What the office should know about a line: "receipt attached", "not claimed"… */
+function noteParts(e: Expense) {
+  return [e.hasReceipt ? 'receipt attached' : null, e.estimate ? 'estimate' : null, e.reimbursable ? null : 'not claimed', e.gstin ? `GSTIN ${e.gstin}` : null].filter((n): n is string => !!n)
+}
+
+/** The table's notes, in words joined by commas: "Receipt attached, not claimed". */
+function notes(e: Expense) {
+  const text = noteParts(e).join(', ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** A phone's row says the table's other columns as one line of words: "14 Oct, travel, cash, estimate, GST ₹12". */
+function phoneFacts(e: Expense) {
+  const kind = categoryOf(e.category).label
+  return [
+    unbroken(dayOnly(e.day)),
+    kind.charAt(0).toLowerCase() + kind.slice(1),
+    paidWith(paymentOf(e.payment).label),
+    e.merchant && e.merchant !== e.title ? e.merchant : null,
+    ...noteParts(e),
+    e.taxPaise != null ? unbroken(`GST ${paise(e.taxPaise)}`) : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
 
 /** A receipt's photo for the report, fetched with the traveller's sign-in. */
 function ReceiptPhoto({ tripId, e }: { tripId: string; e: Expense }) {
@@ -103,13 +132,14 @@ export default function ExpenseReport() {
           <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
           Expenses
         </Link>
+        {/* On a phone the two buttons drop their icons, so they share one row under the back link. */}
         <span className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="md" icon={<Download size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => void saveDownload(csvPath, 'reroute-expenses.csv').catch(() => showToast({ title: "Couldn't download it. Try again." }))}>
+          <Button variant="secondary" size="md" icon={<Download size={20} strokeWidth={1.75} aria-hidden="true" className="max-sm:hidden" />} onClick={() => void saveDownload(csvPath, 'reroute-expenses.csv').catch(() => showToast({ title: "Couldn't download it. Try again." }))}>
             CSV
           </Button>
           {/* The Android app's web view can't print: its CSV goes to the office instead. */}
           {!isNative() && (
-            <Button size="md" icon={<Printer size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => window.print()}>
+            <Button size="md" icon={<Printer size={20} strokeWidth={1.75} aria-hidden="true" className="max-sm:hidden" />} onClick={() => window.print()}>
               Print or save as PDF
             </Button>
           )}
@@ -122,13 +152,14 @@ export default function ExpenseReport() {
             <h1 tabIndex={-1} className="t-display-1 text-ink">
               Expense report
             </h1>
+            {/* Each date kept whole: a narrow phone breaks between them, never inside "15 Oct 2026". */}
             <p className="mt-1 t-body text-ink-2">
-              {trip.data.cityName}, {shortDay(trip.data.startDate)}
-              {trip.data.endDate !== trip.data.startDate ? ` to ${shortDay(trip.data.endDate)}` : ''}
+              {trip.data.cityName}, {unbroken(shortDay(trip.data.startDate))}
+              {trip.data.endDate !== trip.data.startDate ? ` to ${unbroken(shortDay(trip.data.endDate))}` : ''}
             </p>
             <p className="t-small text-ink-2">
               {me.data?.name ? `${me.data.name}, ` : ''}
-              {claim ? `claim ${claim.reference}, ${claim.status === 'reimbursed' ? 'paid back' : 'sent'} ${shortDay(claim.submittedAt.slice(0, 10))}` : `made ${shortDay(book.totals.today)}`}
+              {claim ? `claim ${claim.reference}, ${claim.status === 'reimbursed' ? 'paid back' : 'sent'} ${unbroken(shortDay(claim.submittedAt.slice(0, 10)))}` : `made ${unbroken(shortDay(book.totals.today))}`}
             </p>
           </div>
           <RouteMark size={36} />
@@ -138,7 +169,36 @@ export default function ExpenseReport() {
           <p className="mt-6 t-body text-ink-2">No expenses to report.</p>
         ) : (
           <>
-            <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label="Expenses">
+            {/* A phone gets rows, not a table it would have to scroll sideways: the title and the amount, then the
+                other columns as words. The table is for wider screens and for print. Both are the "Expenses" region: only
+                one shows at a time. */}
+            <div className="mt-3 sm:hidden print:hidden" role="region" aria-label="Expenses">
+              <ul aria-label="Every expense, by day" className="divide-y divide-line">
+                {items.map((e) => (
+                  <li key={e.expenseId} className="py-3">
+                    <p className="flex items-baseline justify-between gap-3 t-body text-ink">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{e.title}</span>
+                      <span className="shrink-0 whitespace-nowrap font-bold tnum">{paise(e.amountPaise)}</span>
+                    </p>
+                    <p className="mt-0.5 t-small text-ink-2">{phoneFacts(e)}</p>
+                  </li>
+                ))}
+              </ul>
+              <dl className="border-t-2 border-line-strong t-body tnum">
+                <div className="flex justify-between gap-3 py-3 font-bold text-ink">
+                  <dt>Total</dt>
+                  <dd>{paise(total)}</dd>
+                </div>
+                {!!gst && (
+                  <div className="-mt-2 flex justify-between gap-3 pb-3 t-small text-ink-2">
+                    <dt>GST included</dt>
+                    <dd>{paise(gst)}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+
+            <div className="mt-6 hidden overflow-x-auto sm:block print:block" tabIndex={0} role="region" aria-label="Expenses">
               <table className="w-full min-w-[560px] border-collapse text-left t-small tnum">
                 <caption className="sr-only">Every expense, by day</caption>
                 <thead>
@@ -158,9 +218,7 @@ export default function ExpenseReport() {
                       <td className="py-2 pr-3 text-ink">
                         {e.title}
                         {e.merchant && e.merchant !== e.title ? <span className="block text-ink-2">{e.merchant}</span> : null}
-                        <span className="block text-muted">
-                          {[e.hasReceipt ? 'Receipt attached' : null, e.estimate ? 'Estimate' : null, e.reimbursable ? null : 'Not claimed', e.gstin ? `GSTIN ${e.gstin}` : null].filter(Boolean).join(' · ')}
-                        </span>
+                        <span className="block text-muted">{notes(e)}</span>
                       </td>
                       <td className="py-2 pr-3">{categoryOf(e.category).label}</td>
                       <td className="py-2 pr-3">{paymentOf(e.payment).label}</td>

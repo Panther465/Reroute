@@ -13,6 +13,17 @@ export function hhmm(min: number): string {
  *  screen only: speech (forSpeech) reads the plain spaces. */
 export const unbroken = (text: string) => text.replace(/ /g, '\u00a0')
 
+/** "14 October", in the trip's own calendar (dates are plain dates, so UTC formatting is exact). */
+export const dayMonth = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/** A trip's dates the way Plan says them: "14 to 15 October", the month once when both days are in it, else
+ *  "30 October to 2 November". Kept whole, so a line breaks after the city's comma. */
+export function tripDates(start: string, end: string) {
+  if (start === end) return unbroken(dayMonth(start))
+  if (start.slice(0, 7) !== end.slice(0, 7)) return `${unbroken(dayMonth(start))} to ${unbroken(dayMonth(end))}`
+  return unbroken(`${Number(start.slice(8))} to ${dayMonth(end)}`)
+}
+
 export function duration(min: number): string {
   const m = Math.round(min)
   if (m < 60) return `${m} min`

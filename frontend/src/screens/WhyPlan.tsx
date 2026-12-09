@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { useCurrentTripId, useInsight, useTrip } from '@/api/queries'
 import type { DayAlternative, LegInsight, PlanInsight, Trip } from '@/api/types'
 import { BackButton, useBack } from '@/components/BackButton'
@@ -113,7 +114,8 @@ function LegChoices({ leg, trip, divisor }: { leg: LegInsight; trip: Trip; divis
             : [dMin !== 0 && `${duration(Math.abs(dMin))} ${dMin < 0 ? 'faster' : 'slower'}`, dFare !== 0 && `${rupees(Math.abs(dFare))} ${dFare < 0 ? 'cheaper' : 'more'}`].filter(Boolean).join(', ') ||
               'the same time and fare'
           return (
-            <li key={c.optionId} className={`flex items-start gap-3 rounded-control px-2 py-2 ${c.chosen ? 'bg-green-tint' : ''} ${c.unusable ? 'opacity-70' : ''}`}>
+            // The chosen way is said by its Chosen tag and its bold name, not a tinted block on every leg.
+            <li key={c.optionId} className={`flex items-start gap-3 py-2 ${c.unusable ? 'opacity-70' : ''}`}>
               <ModeIcon mode={c.mode} size={20} className={`mt-0.5 shrink-0 ${modeTextClass(c.mode)}`} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -173,7 +175,7 @@ function Body({ insight, trip }: { insight: PlanInsight; trip: Trip }) {
         ))}
       </div>
 
-      <section className="mt-8" aria-labelledby="days-h">
+      <section className="mt-8 lg:mt-10" aria-labelledby="days-h">
         <h2 id="days-h" className="t-title text-ink">
           The day, three ways
         </h2>
@@ -185,7 +187,7 @@ function Body({ insight, trip }: { insight: PlanInsight; trip: Trip }) {
         </ul>
       </section>
 
-      <section className="mt-8" aria-labelledby="how-h">
+      <section className="mt-8 lg:mt-10" aria-labelledby="how-h">
         <h2 id="how-h" className="t-title text-ink">
           How Reroute chose
         </h2>
@@ -194,10 +196,17 @@ function Body({ insight, trip }: { insight: PlanInsight; trip: Trip }) {
             ? `It tried every order of your ${insight.taskCount} ${insight.taskCount === 1 ? 'task' : 'tasks'} (${insight.orders} in all) and every way to travel each leg, and kept the cheapest day that keeps every fixed time and opening hour.`
             : `With ${insight.taskCount} tasks there are too many orders to try them all, so it built the day one task at a time, putting each where it cost least, and kept every fixed time and opening hour.`}
         </p>
-        <p className="mt-2 t-body text-ink-2">
-          Cheapest means minutes travelling or waiting, with every {rupees(insight.fareDivisor)} of fare counted as one minute: the points beside each way below. Fixed times keep a 10-minute buffer, and shared autos run only between their first and last trips.
-        </p>
         <Constraints trip={trip} />
+        {/* How a day is scored, one tap away: the points beside each way under Leg by leg. */}
+        <details className="group mt-2">
+          <summary className="flex min-h-12 cursor-pointer items-center gap-1.5 rounded-control t-small font-bold text-ink-2 [&::-webkit-details-marker]:hidden">
+            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+            What the points mean
+          </summary>
+          <p className="mt-1 t-body text-ink-2">
+            Cheapest means minutes travelling or waiting, with every {rupees(insight.fareDivisor)} of fare counted as one minute: the points beside each way below. Fixed times keep a 10-minute buffer, and shared autos run only between their first and last trips.
+          </p>
+        </details>
       </section>
       </div>
 

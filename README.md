@@ -6,7 +6,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/landing-dark.jpg">
-  <img alt="Reroute's landing page: the demo day as a transit line, with the meeting 40 minutes late and a cab to the bank keeping all three tasks for 350 rupees more" src="docs/images/landing-light.jpg">
+  <img alt="Reroute's sign-in page: &quot;Running late? We'll reroute your day.&quot;, what it does in three lines, and the sign-up form with the demo account right under it" src="docs/images/landing-light.jpg">
 </picture>
 
 Reroute is a travel companion for work trips to an unfamiliar Indian city. You enter your tasks once: a meeting at 10:00, a bank that's open till 16:00, an office that closes at 17:00. Reroute plans the day (the order, when to leave, how to travel and what each leg costs) and follows it with you. When you run late, it re-plans the rest of the day: if everything still fits it shifts the times and tells you; if something has to give, it changes nothing and offers two or three explained options.

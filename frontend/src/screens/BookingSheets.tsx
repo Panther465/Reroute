@@ -1,4 +1,4 @@
-import { ArrowRight, Bike, Car, CarTaxiFront, Check, Minus, Plane, Plus, Star, Ticket, TrainFront } from 'lucide-react'
+import { ArrowRight, Bike, Car, CarTaxiFront, Check, Info, Minus, Plane, Plus, Star, Ticket, TrainFront } from 'lucide-react'
 import { AutoRickshaw } from '@/components/icons'
 import { useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -18,7 +18,15 @@ import { dayLabel } from '@/lib/timeline'
 import { duration, rupees } from '@/lib/format'
 import { announce, showToast } from '@/lib/store'
 
-const demoBanner = <Banner tone="info">{DEMO_NOTE}</Banner>
+// Every booking sheet says it's a demo, as one quiet line under the title rather than a bold banner.
+const demoBanner = (
+  <p className="flex items-start gap-2 t-small text-ink-2">
+    <span className="flex h-[1lh] shrink-0 items-center">
+      <Info size={16} strokeWidth={2} aria-hidden="true" className="text-muted" />
+    </span>
+    {DEMO_NOTE}
+  </p>
+)
 
 /** A booking in progress: what's happening, step by step, with a spinner. */
 function Processing({ steps, step }: { steps: string[]; step: number }) {
@@ -196,7 +204,7 @@ export function TrainBookingSheet({ trip, task, open, onOpenChange, onBooked }: 
                                 }}
                               />
                               <span className="t-small font-bold text-ink">
-                                {c.code} · {rupees(c.fareInr)}
+                                {c.code}, {rupees(c.fareInr)}
                               </span>
                               <span className={`t-small ${c.status === 'available' ? 'text-green-ink' : c.status === 'rac' ? 'text-ink-2' : 'text-red-ink'}`}>{c.availability}</span>
                             </label>
@@ -284,8 +292,8 @@ export function CabBookingSheet({ trip, toId, toName, open, onOpenChange, onBook
       onOpenChange={(o) => !busy && onOpenChange(o)}
       title={<span className="inline-flex items-center gap-2"><Car size={22} strokeWidth={1.75} aria-hidden="true" />Book a ride</span>}
       titleLang="en"
-      description={`To ${toName}.`}
-      footer={!busy && offered.length > 0 && <Button full disabled={!picked || short} onClick={() => void go()}>{picked ? `Book ${picked.providerLabel} ${picked.vehicleLabel} · ${rupees(picked.fareInr)} (demo)` : 'Choose a ride'}</Button>}
+      description={`To ${toName}`}
+      footer={!busy && offered.length > 0 && <Button full disabled={!picked || short} onClick={() => void go()}>{picked ? `Book ${picked.providerLabel} ${picked.vehicleLabel}, ${rupees(picked.fareInr)} (demo)` : 'Choose a ride'}</Button>}
     >
       <div className="flex flex-col gap-4">
         {demoBanner}
@@ -308,7 +316,7 @@ export function CabBookingSheet({ trip, toId, toName, open, onOpenChange, onBook
                           {o.providerLabel} {o.vehicleLabel}
                         </span>
                         <span className="block t-small text-ink-2">
-                          {o.seats} {o.seats === 1 ? 'seat' : 'seats'}, pickup in {o.etaMin} min
+                          {o.seats} {o.seats === 1 ? 'seat' : 'seats'}, pickup in <span className="whitespace-nowrap">{o.etaMin} min</span>
                         </span>
                       </span>
                       <span className="t-title text-ink tnum">{rupees(o.fareInr)}</span>
@@ -332,7 +340,8 @@ export function CabBookingSheet({ trip, toId, toName, open, onOpenChange, onBook
 // ---------------------------------------------------------------------------
 
 type FlightStep = 'search' | 'pick' | 'passengers' | 'pay' | 'processing'
-const selectClass = 'min-h-12 w-full rounded-control border-2 border-line-strong bg-surface px-3 t-body text-ink focus-visible:border-green focus-visible:outline-none'
+// The same edge as the text fields beside it (ui/Field), so From and To don't look fainter than Day.
+const selectClass = 'min-h-12 w-full rounded-control border-2 border-muted bg-surface px-3 t-body text-ink transition-colors duration-[var(--dur-quick)] focus-visible:border-focus'
 
 export function FlightBookingSheet({ trip, open, onOpenChange, onBooked, initialTo }: { trip: Trip; open: boolean; onOpenChange: (o: boolean) => void; onBooked: (b: Booking) => void; initialTo?: string }) {
   const connected = useConnected('skyhop')
@@ -490,7 +499,7 @@ export function FlightBookingSheet({ trip, open, onOpenChange, onBooked, initial
                                 }}
                               />
                               <span className="t-small font-bold text-ink">
-                                {c.label} · {rupees(c.fareInr)}
+                                {c.label}, {rupees(c.fareInr)}
                               </span>
                               <span className={`t-small ${c.seatsLeft <= 5 ? 'text-red-ink' : 'text-green-ink'}`}>{c.seatsLeft} seats left</span>
                             </label>
@@ -583,7 +592,7 @@ export function BookingSheet({ trip, booking, onOpenChange }: { trip: Trip; book
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line-strong px-4 py-3">
               <Tag tone="ink">Ticket {booking.reference}</Tag>
-              {Number(d.visitors) > 1 && <Tag tone="grey-outline">{rupees(Number(d.fareEachInr))} each</Tag>}
+              {Number(d.visitors) > 1 && <span className="t-small text-ink-2 tnum">{rupees(Number(d.fareEachInr))} each</span>}
               <span className="ml-auto t-title text-ink tnum">{rupees(booking.fareInr)}</span>
             </div>
           </div>
@@ -614,7 +623,7 @@ export function BookingSheet({ trip, booking, onOpenChange }: { trip: Trip; book
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line-strong px-4 py-3">
               <Tag tone="ink">PNR {booking.reference}</Tag>
-              <Tag tone="grey-outline">{String(d.cabinLabel)}</Tag>
+              <span className="t-small text-ink-2">{String(d.cabinLabel)}</span>
               <span className="ml-auto t-title text-ink tnum">{rupees(booking.fareInr)}</span>
             </div>
             <ul className="divide-y divide-line border-t border-line">
@@ -652,7 +661,7 @@ export function BookingSheet({ trip, booking, onOpenChange }: { trip: Trip; book
             <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line-strong px-4 py-3">
               <Tag tone="ink">PNR {booking.reference}</Tag>
               <Tag tone={d.bookingStatus === 'Confirmed' ? 'green' : 'grey-outline'}>{String(d.bookingStatus)}</Tag>
-              <Tag tone="grey-outline">{String(d.classLabel)}</Tag>
+              <span className="t-small text-ink-2">{String(d.classLabel)}</span>
               <span className="ml-auto t-title text-ink tnum">{rupees(booking.fareInr)}</span>
             </div>
             <ul className="divide-y divide-line border-t border-line">

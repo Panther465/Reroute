@@ -173,8 +173,10 @@ export function AuthCard({ onSignedIn, onLoading, compact = false }: { onSignedI
       </div>
     )
 
+  // The Android app's one-screen form keeps it a link at the end; the website offers it as a quiet button right under
+  // the main one, where the demo needs it.
   const demoButton = (
-    <Button variant="tertiary" size="md" loading={busy === 'demo'} loadingLabel="Signing in…" disabled={busy !== null && busy !== 'demo'} onClick={() => void other('demo')}>
+    <Button variant={compact ? 'tertiary' : 'secondary'} size="md" full={!compact} loading={busy === 'demo'} loadingLabel="Signing in…" disabled={busy !== null && busy !== 'demo'} onClick={() => void other('demo')}>
       Use the demo account
     </Button>
   )
@@ -273,9 +275,13 @@ export function AuthCard({ onSignedIn, onLoading, compact = false }: { onSignedI
               </span>
             </p>
           )}
-          <Button type="submit" full loading={busy === 'form'} loadingLabel={creating ? 'Creating your account…' : 'Signing in…'} disabled={busy !== null && busy !== 'form'}>
-            {creating ? 'Create my account' : 'Sign in'}
-          </Button>
+          {/* The demo button sits with the main one, so the two read as one pair. */}
+          <div className="flex flex-col gap-2">
+            <Button type="submit" full loading={busy === 'form'} loadingLabel={creating ? 'Creating your account…' : 'Signing in…'} disabled={busy !== null && busy !== 'form'}>
+              {creating ? 'Create my account' : 'Sign in'}
+            </Button>
+            {!compact && demoOn && demoButton}
+          </div>
           {creating ? (
             <p className={`text-center text-muted ${compact ? 't-caption font-normal' : 't-small'}`}>
               By creating an account, you agree to the{' '}
@@ -328,7 +334,7 @@ export function AuthCard({ onSignedIn, onLoading, compact = false }: { onSignedI
                 Google sign-in isn’t set up on this server yet.
               </p>
             )}
-            {demoOn && <div className="flex justify-center">{demoButton}</div>}
+            {compact && demoOn && <div className="flex justify-center">{demoButton}</div>}
           </div>
         </motion.div>
       )}

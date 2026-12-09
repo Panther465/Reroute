@@ -76,7 +76,9 @@ export function InMeetingCard({ meeting, view, clock }: { meeting: Meeting; view
 export function DebriefCard({ meeting }: { meeting: Meeting }) {
   const voiceChat = useVoiceChatEnabled()
   return (
-    <section aria-labelledby="debrief-title" className="rounded-card border border-green/40 bg-green-tint p-5">
+    // The same card as the meeting's own (a surface, quiet buttons): the day's one green action stays in the bar below.
+    // "Meeting over" in green words says what changed.
+    <section aria-labelledby="debrief-title" className="rounded-card border border-line bg-surface p-5">
       <p className="flex items-center gap-2 t-caption text-green-ink">
         <CircleCheck size={18} strokeWidth={2} aria-hidden="true" />
         <T k="Meeting over" />
@@ -89,16 +91,16 @@ export function DebriefCard({ meeting }: { meeting: Meeting }) {
           ? 'Tell Rico what was agreed: he keeps the notes with the meeting and schedules the follow-ups, on one card for you to check.'
           : 'Keep notes from it: what was decided and what to do next.'}
       </p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button size="md" onClick={() => debrief(meeting)} icon={<NotebookPen size={18} strokeWidth={1.75} aria-hidden="true" />}>
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Button variant="secondary" size="md" onClick={() => debrief(meeting)} icon={<NotebookPen size={18} strokeWidth={1.75} aria-hidden="true" />}>
           {hasRico ? 'Debrief' : 'Keep notes'}
         </Button>
         {hasRico && voiceChat && (
-          <Button variant="secondary" size="md" onClick={() => setState({ ricoVoice: { from: 'tap', mode: 'debrief' } })} icon={<Mic size={18} strokeWidth={1.75} aria-hidden="true" />}>
+          <Button variant="tertiary" size="md" className="t-small font-bold" onClick={() => setState({ ricoVoice: { from: 'tap', mode: 'debrief' } })} icon={<Mic size={16} strokeWidth={2} aria-hidden="true" />}>
             Talk to Rico
           </Button>
         )}
-        <Button variant="tertiary" size="md" className="-ml-2" onClick={() => putOffDebrief(meeting)}>
+        <Button variant="tertiary" size="md" className="t-small font-bold" onClick={() => putOffDebrief(meeting)}>
           <T k="Not now" />
         </Button>
       </div>

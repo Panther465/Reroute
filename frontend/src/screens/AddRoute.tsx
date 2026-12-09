@@ -62,7 +62,7 @@ function RouteFields({ onSubmit, standCount, busy, error }: { onSubmit: (d: Deta
     onSubmit({ vehicleType: vehicle, fareInr: f, frequencyMin: q, firstTrip: first, lastTrip: last })
   }
   return (
-    <div className="mt-6 flex flex-col gap-5">
+    <div className="mt-8 flex flex-col gap-5">
       {errors.stands && <FieldError id="stands-err">{errors.stands}</FieldError>}
       <Segmented<VehicleType>
         label="Vehicle"
@@ -80,8 +80,9 @@ function RouteFields({ onSubmit, standCount, busy, error }: { onSubmit: (d: Deta
         <Field label="First one" type="time" value={first} onChange={(e) => setFirst(e.target.value)} />
         <Field label="Last one" type="time" value={last} onChange={(e) => setLast(e.target.value)} error={errors.last} />
       </div>
-      <p className="rounded-control bg-sunken px-4 py-3 t-small text-ink">We trim the first and last 200 m of every ride.</p>
       <div>
+        {/* A note, not a state: a quiet line over the button rather than a box. */}
+        <p className="mb-3 t-small text-ink-2">We trim the first and last 200 m of every ride.</p>
         <Button full onClick={submit} loading={busy} loadingLabel="Sending…">
           <T k="Submit for checking" />
         </Button>
@@ -136,10 +137,12 @@ function TapStands({ near, onSubmit, busy, error }: { near: string | null; onSub
         <LazyMap lines={lines} points={points} label="Map of stands. Tap a stand to add it." className="h-72" onMapClick={([lng, lat]) => setPending({ lng, lat })} />
       </div>
       {pending && (
-        <div className="mt-4 rounded-card border border-line bg-surface p-4">
+        <div className="mt-4 rounded-card border border-line bg-surface p-5">
           <Field label="Name this stand" hint="What riders call it, like Forum Mall gate" value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus />
-          <div className="mt-3 flex gap-3">
+          {/* Quiet: Submit for checking, below, is the one green button. */}
+          <div className="mt-4 flex gap-3">
             <Button
+              variant="secondary"
               size="md"
               disabled={newName.trim().length < 2}
               onClick={() => {
@@ -156,7 +159,7 @@ function TapStands({ near, onSubmit, busy, error }: { near: string | null; onSub
           </div>
         </div>
       )}
-      <h2 className="mt-6 t-title text-ink">Your stands, in order</h2>
+      <h2 className="mt-8 t-title text-ink">Your stands, in order</h2>
       {picked.length === 0 ? (
         <p className="mt-2 t-small text-ink-2">No stands yet.</p>
       ) : (

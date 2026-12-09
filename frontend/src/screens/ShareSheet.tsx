@@ -116,8 +116,8 @@ export function ShareSheet({ trip, open, onOpenChange }: { trip: Trip; open: boo
                 </Button>
               </div>
             </div>
-            <a href={url} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center gap-2 self-start rounded-control px-2 t-title text-ink underline decoration-2 underline-offset-4">
-              <Eye size={20} strokeWidth={1.75} aria-hidden="true" />
+            <a href={url} target="_blank" rel="noreferrer" className="-mx-1 -mt-2 inline-flex min-h-12 items-center gap-1.5 self-start rounded-control px-1 t-small font-bold text-ink underline decoration-2 underline-offset-4 [@media(hover:hover)]:hover:bg-sunken">
+              <Eye size={16} strokeWidth={2} aria-hidden="true" />
               See what family sees
             </a>
           </>

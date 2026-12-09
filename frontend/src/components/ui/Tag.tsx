@@ -73,7 +73,7 @@ export function TaskFacts({ task, at, planned, until, className = '' }: { task: 
   )
 }
 
-// The same facts as tags, where a screen still lists them one by one (the task sheet, Describe your day's drafts).
+// The same facts as tags. Screens say them with TaskFacts now (the task sheet and Describe your day's drafts too).
 
 export function FixedTag({ at }: { at: string }) {
   return (

@@ -6,7 +6,7 @@ import { MeetingNotesView } from '@/components/MeetingNotes'
 import { MeetingNotesSheet } from '@/components/MeetingNotesSheet'
 import { Button } from '@/components/ui/Button'
 import { Sheet } from '@/components/ui/Sheet'
-import { FixedTag, HoursTag, PriorityTag } from '@/components/ui/Tag'
+import { TaskFacts } from '@/components/ui/Tag'
 import { applyServerChange, checkIn, playLater, playTaskEdit, saveTaskEdit, sendSkip, SKIP_TOAST } from '@/lib/actions'
 import { duration, hhmm } from '@/lib/format'
 import { T } from '@/lib/i18n'
@@ -102,20 +102,27 @@ export function TaskSheet({ trip, view, clock, stop, onClose }: { trip: Trip; vi
                 <span className="block t-small text-muted">{task.place.area}</span>
               </span>
             </p>
-            <p className="flex items-center gap-3 t-body text-ink tnum">
-              <Clock size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted" />
-              {hhmm(stop.time)} to {hhmm(stop.end)}, {duration(stop.end - stop.time)}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {task.fixedStart && <FixedTag at={task.fixedStart} />}
-              {task.window && <HoursTag closesAt={task.window.closesAt} />}
-              <PriorityTag priority={task.priority} always />
+            {/* When, and under it its facts in words ("Fixed start, must do"), as the place has its area under it. */}
+            <div className="flex items-start gap-3">
+              <Clock size={20} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />
+              <span className="min-w-0">
+                <span className="block t-body text-ink tnum">
+                  {hhmm(stop.time)} to {hhmm(stop.end)}, {duration(stop.end - stop.time)}
+                </span>
+                <TaskFacts task={task} planned={hhmm(stop.time)} />
+              </span>
             </div>
             {apiTask?.notes && <MeetingNotesView trip={trip} taskId={apiTask.taskId} notes={apiTask.notes} onEdit={() => setNotesOpen(true)} />}
+            {/* A small link, so "Mark done" stays the sheet's one button above Edit and Skip it. */}
             {meeting && begun && !apiTask?.notes && task.state !== 'skipped' && (
-              <Button variant="secondary" size="md" onClick={debrief} icon={<NotebookPen size={18} strokeWidth={1.75} aria-hidden="true" />}>
+              <button
+                type="button"
+                onClick={debrief}
+                className="-mx-1 -my-2 inline-flex min-h-12 items-center gap-2 self-start rounded-control px-1 t-small font-bold text-ink underline decoration-2 underline-offset-4 [@media(hover:hover)]:hover:bg-sunken"
+              >
+                <NotebookPen size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                 {hasRico ? 'Tell Rico how it went' : 'Keep notes from it'}
-              </Button>
+              </button>
             )}
             {finished && <p className="t-body text-ink-2">Done. Nice work.</p>}
             {!finished && stop.status === 'now' && <p className="t-body text-ink-2">Mark it done when you finish. If it runs over, use Running late.</p>}

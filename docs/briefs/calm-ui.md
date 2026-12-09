@@ -140,3 +140,12 @@ Colours, fonts, the type scale, the motion and the timeline's signature choreogr
 Every feature, route, sheet and label a test or the e2e suite reads; the timeline's reroute choreography; the tokens
 and the dark theme; Rico's chat and Talk screens; the a11y rules of `ui-brief.md` (48 px targets, focus rings, words
 with every colour, 4.5:1 contrast).
+
+## 5. Left for later
+- Expense titles made from the plan keep a capital after the comma ("Koramangala to Jayanagar, Shared auto"): they
+  are built in `backend/app/services/expenses.py`, so the fix is a backend change.
+- On a phone, Today's Now line still sits just below the first screen at 08:30 with 130% text (the first stop is on
+  it). Winning the last ~70 px means taking something out of the Next card; the owner approved Today as it is.
+- Rico can stand over content while a page scrolls under him (Expenses' Add, the Raasta form on a phone, a sheet's
+  edge on a desktop). His walk is in his locked files (`components/roo/RicoPal.tsx`).
+- The Moderator screen was changed but not seen: the demo account is not a moderator.

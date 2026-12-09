@@ -101,12 +101,13 @@ function Panel({ c, onClose }: { c: Contribution; onClose?: () => void }) {
         {onClose && <BackButton onClick={onClose} label="Back to the list" />}
         <div>
           <h2 className="t-display-2 text-ink">{routeName(c)}</h2>
+          {/* Facts as words, the state as the one tag (calm-ui.md 2.3). */}
           <p className="mt-1 t-small text-ink-2">
             {sourceLabel(c)}, {when(c.createdAt).toLowerCase()}
+            {route?.sample ? ', sample route' : ''}
           </p>
           <div className="mt-2 flex gap-2">
             <StatusLabel c={c} />
-            {route?.sample && <Tag tone="grey-outline">Sample route</Tag>}
           </div>
         </div>
       </header>
@@ -454,7 +455,7 @@ export default function Moderator() {
             <p className="mt-1 t-body text-ink-2">Check rider routes before they show as verified, and the places travellers share before everyone sees them.</p>
           </div>
         </div>
-        <a href={`${apiBase}/v1/raasta/cities/bengaluru/gtfs.zip`} download className={buttonClass('secondary')}>
+        <a href={`${apiBase}/v1/raasta/cities/bengaluru/gtfs.zip`} download className={buttonClass('secondary', 'md')}>
           <Download size={20} strokeWidth={1.75} aria-hidden="true" />
           <span>Download verified routes (GTFS)</span>
         </a>
@@ -489,13 +490,13 @@ export default function Moderator() {
           )}
         </Tabs.Content>
       </Tabs.Root>
-      <section className="mt-10" aria-labelledby="fares-h">
+      <section className="mt-8 lg:mt-10" aria-labelledby="fares-h">
         <h2 id="fares-h" className="mb-3 t-display-2 text-ink">
           Fare reports
         </h2>
         <FareReports />
       </section>
-      <section className="mt-10" aria-labelledby="places-h">
+      <section className="mt-8 lg:mt-10" aria-labelledby="places-h">
         <h2 id="places-h" className="t-display-2 text-ink">
           Shared places
         </h2>

@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/Button'
 import { Sheet } from '@/components/ui/Sheet'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { Tag } from '@/components/ui/Tag'
+import { tripDates } from '@/lib/format'
 import { setState } from '@/lib/store'
-import { dayLabel } from '@/lib/timeline'
 
 function localToday() {
   const d = new Date()
@@ -76,9 +76,8 @@ export function TripSwitcher({ open, onOpenChange }: { open: boolean; onOpenChan
                       {w && <Tag tone={w.tone}>{w.label}</Tag>}
                       {t.sample && <Tag tone="grey-outline">Sample trip</Tag>}
                     </span>
-                    <span className="mt-1 block t-small text-ink-2">
-                      {t.startDate === t.endDate ? dayLabel(t.startDate) : `${dayLabel(t.startDate)} to ${dayLabel(t.endDate)}`}
-                    </span>
+                    {/* The dates as Plan says them ("14 to 15 October"), so they fit one line on a phone. */}
+                    <span className="mt-1 block t-small text-ink-2">{tripDates(t.startDate, t.endDate)}</span>
                     <span className="block t-small text-muted">Staying at {t.stayLabel}</span>
                   </span>
                   {showing && (

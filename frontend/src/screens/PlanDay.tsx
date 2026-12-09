@@ -18,7 +18,7 @@ import { Sheet } from '@/components/ui/Sheet'
 import { Banner, ErrorState, LoadingRegion, Skeleton } from '@/components/ui/States'
 import { Tag, TaskFacts } from '@/components/ui/Tag'
 import { addTask, moveTaskToDay, saveTaskEdit, type EditOutcome } from '@/lib/actions'
-import { duration, hhmm, lowerFirst, unbroken } from '@/lib/format'
+import { duration, hhmm, lowerFirst, tripDates } from '@/lib/format'
 import { CALENDAR_SCOPE, googleEnabled, requestGoogleCode } from '@/lib/google'
 import { useDocumentTitle, useOnline } from '@/lib/hooks'
 import { T } from '@/lib/i18n'
@@ -38,17 +38,6 @@ function TaskState({ task }: { task: Task }) {
 
 /** "Wednesday 14 October", kept as "Wednesday" and "14 October" when it has to wrap, never "October" alone. */
 const date = (day: string) => dayLabel(day).replace(/ (\d+) /, ' $1 ')
-
-/** "14 October", in the trip's own calendar. */
-const dayMonth = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
-
-/** "14 to 15 October": the month once when both days are in it, else "30 October to 2 November". Kept whole, so the
- * summary line breaks after the city's comma. */
-function tripDates(start: string, end: string) {
-  if (start === end) return unbroken(dayMonth(start))
-  if (start.slice(0, 7) !== end.slice(0, 7)) return `${unbroken(dayMonth(start))} to ${unbroken(dayMonth(end))}`
-  return unbroken(`${Number(start.slice(8))} to ${dayMonth(end)}`)
-}
 
 /** "Today, Wednesday 14 October", "Tomorrow, Thursday 15 October", else the date. */
 function dayHeading(day: string, nowDay: string) {

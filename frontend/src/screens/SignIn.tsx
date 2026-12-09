@@ -147,14 +147,15 @@ export default function SignIn() {
 
   return (
     <div className="min-h-dvh bg-ground text-ink">
-      <header className="mx-auto flex max-w-[1200px] items-center justify-between px-5 py-3 lg:px-8">
+      <header className="mx-auto flex max-w-[1200px] items-center justify-between px-5 py-2 lg:px-8 lg:py-3">
         <span className="flex items-center gap-2">
           <RouteMark size={32} />
           <span className="font-display text-[length:calc(1.75rem*var(--grow-display))] font-extrabold leading-none text-ink [font-stretch:75%]">Reroute</span>
         </span>
         <span className="flex items-center gap-1">
-          {/* Not on the narrowest phones, where it can't fit beside the name: the footer links it too. */}
-          <a href={SOURCE} className="hidden min-h-12 items-center gap-1 whitespace-nowrap rounded-control px-2 t-small font-bold text-ink-2 underline decoration-line-strong decoration-2 underline-offset-4 min-[360px]:inline-flex [@media(hover:hover)]:hover:text-ink">
+          {/* A quiet link beside the theme: the page's one loud thing is the form. Not on the narrowest phones, where it
+              can't fit beside the name: the footer links it too. */}
+          <a href={SOURCE} className="hidden min-h-12 items-center gap-1 whitespace-nowrap rounded-control px-2 t-small text-ink-2 underline decoration-1 underline-offset-4 min-[360px]:inline-flex [@media(hover:hover)]:hover:text-ink">
             Source code
             <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
           </a>
@@ -163,18 +164,21 @@ export default function SignIn() {
       </header>
 
       <main className="mx-auto max-w-[1200px] px-5 lg:px-8">
-        <section aria-labelledby="hero-h" className="grid items-start gap-8 pb-12 pt-2 lg:grid-cols-[1fr_26rem] lg:gap-14 lg:pb-16 lg:pt-2">
+        {/* On a phone the headline is a screen title (display-1) and the intro one sentence, so the form starts on the
+            first screen even with big text; a desktop has the room for the big headline beside the form. */}
+        <section aria-labelledby="hero-h" className="grid items-start gap-5 pb-12 pt-2 lg:grid-cols-[1fr_26rem] lg:gap-14 lg:pb-16 lg:pt-2">
           <div className="lg:pt-10">
-            <h1 id="hero-h" tabIndex={-1} className="max-w-[12ch] font-display text-[length:calc(2.75rem*var(--grow-display))] font-extrabold leading-[2.875rem] text-ink [font-stretch:87.5%] [text-wrap:balance] lg:text-[length:calc(4.5rem*var(--grow-display))] lg:leading-[4.5rem]">
+            <h1 id="hero-h" tabIndex={-1} className="t-display-1 text-ink lg:max-w-[12ch] lg:text-[length:calc(4.5rem*var(--grow-display))] lg:leading-[4.5rem]">
               Running late? We’ll reroute your day.
             </h1>
-            <p className="mt-5 max-w-[34rem] t-body text-ink-2 lg:text-[length:calc(1.1875rem*var(--grow-title))] lg:leading-8">
+            <p className="mt-2 max-w-[34rem] t-body text-ink-2 lg:hidden">Plans your day in a new city, and re-plans it when you run late.</p>
+            <p className="mt-5 hidden max-w-[34rem] t-body text-ink-2 lg:block lg:text-[length:calc(1.1875rem*var(--grow-title))] lg:leading-8">
               Reroute plans a work day in a city you don’t know: the order, when to leave, how to get there and what it costs. When a meeting runs over, it re-plans the rest of the day.
             </p>
-            <ul className="mt-6 hidden max-w-[34rem] flex-col gap-3 t-body text-ink-2 lg:flex">
+            {/* What it does, as plain lines under the intro: a hairline rule leads each, not a coloured dot. */}
+            <ul className="mt-8 hidden max-w-[34rem] flex-col border-t border-line t-body text-ink-2 lg:flex">
               {['Plans the order, the times and the cheapest way there', 'Re-plans the rest of the day when you run late', 'Rico, a companion you can talk to, keeps you on time'].map((line) => (
-                <li key={line} className="flex items-start gap-3">
-                  <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-green" />
+                <li key={line} className="border-b border-line py-3">
                   {line}
                 </li>
               ))}
