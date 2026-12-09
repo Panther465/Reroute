@@ -743,7 +743,8 @@ function MapInner({
       )}
       {onLongPress && !compact && ready && (
         // A map tool under the zoom buttons, clear of the legend, the credits and the middle of the map, where it
-        // puts the new place to move. Pressing and holding puts it under the finger instead.
+        // puts the new place to move. Pressing and holding puts it under the finger instead. On a touch screen the
+        // zoom buttons are 44 px (index.css), so it sits lower.
         <button
           type="button"
           aria-label="Add a place"
@@ -752,7 +753,7 @@ function MapInner({
             const c = mapRef.current?.getCenter()
             if (c) onLongPress([c.lng, c.lat])
           }}
-          className="absolute right-2.5 top-[4.75rem] z-10 flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-sm [@media(hover:hover)]:hover:bg-sunken"
+          className="absolute right-2.5 top-[4.75rem] z-10 flex size-12 [@media(pointer:coarse)]:top-[6.75rem] items-center justify-center rounded-full border border-line bg-surface text-ink shadow-sm [@media(hover:hover)]:hover:bg-sunken"
         >
           <MapPinPlus size={22} strokeWidth={1.75} aria-hidden="true" />
         </button>

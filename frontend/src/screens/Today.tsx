@@ -787,7 +787,7 @@ export default function Today() {
             {timeline}
             {estimates}
           </div>
-          <div className="sticky bottom-0 z-20 -mx-8 mt-4 border-t border-line bg-ground px-8 py-4">
+          <div data-bottom-bar="" className="sticky bottom-0 z-20 -mx-8 mt-4 border-t border-line bg-ground px-8 py-4">
             {actions || (
               <ButtonLink to="/summary">
                 <T k="See the day summary" />
@@ -849,7 +849,11 @@ export default function Today() {
           </p>
         )}
       </div>
-      {actions && <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-surface px-5 py-2">{actions}</div>}
+      {actions && (
+        <div data-bottom-bar="" className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-surface px-5 py-2">
+          {actions}
+        </div>
+      )}
       {sheets}
     </div>
   )

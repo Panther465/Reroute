@@ -420,6 +420,19 @@ html[data-rico-bar] body > :not([data-rico-bar-keep]) {
     filter: invert(1);
   }
 }
+/* On a touch screen the map's buttons take a thumb: MapLibre draws zoom at 29 px and the credits' "i" at 24. The "i"
+   keeps its look and reaches 44 px around it; the map's 10 px margin leaves it the room. */
+@media (pointer: coarse) {
+  .maplibregl-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+  .maplibregl-map .maplibregl-ctrl-attrib-button::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+}
 
 /* Switching light and dark cross-fades the whole page (lib/theme.ts switchTheme). */
 ::view-transition-old(root),

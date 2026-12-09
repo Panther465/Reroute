@@ -73,7 +73,8 @@ function useFocusHeadingOnNavigate(pathname: string) {
 
 function TabBar() {
   return (
-    <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface">
+    // data-bottom-bar: what floats over the page (Rico's words) stays clear of it.
+    <nav aria-label="Main" data-bottom-bar="" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface">
       <ul className="mx-auto grid h-16 max-w-[560px] grid-cols-5">
         {TABS.map(({ to, label, Icon, end }) => (
           <li key={to}>
@@ -103,7 +104,7 @@ function TabBar() {
 
 function TopBar({ demo }: { demo?: ReactNode }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface">
+    <header data-top-bar="" className="sticky top-0 z-30 border-b border-line bg-surface">
       <a
         href="#main"
         onClick={(e) => {
