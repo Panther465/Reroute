@@ -1,8 +1,8 @@
-import { Ban, ChevronRight, Clock, Hourglass, Navigation, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Ban, Hourglass, Navigation, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { Fragment, useId, type ReactNode } from 'react'
 import { MODE_META, ModeIcon } from '@/components/icons'
-import { FixedTag, HoursTag, HoursUnknownTag, NotesTag, RoughTag, RouteCheckTag, Tag } from '@/components/ui/Tag'
+import { NotesTag, RoughTag, RouteCheckTag, Tag, TaskFacts } from '@/components/ui/Tag'
 import { duration, hhmm, rupees, spokenDuration, unbroken } from '@/lib/format'
 import { T, useTl } from '@/lib/i18n'
 import { setRooAnchor } from '@/lib/rooAnchor'
@@ -47,40 +47,6 @@ function Segments({ segments, dashed, travelled = 0 }: { segments: Segment[]; da
         <div key={i} style={{ flexGrow: x.minutes }} className={`${dashed ? dashClass(x.mode) : segClass(x.mode)} min-h-2 w-1.5`} />
       ))}
     </div>
-  )
-}
-
-/** The badge's look for a way of travelling: the same colour (or dots, for walking) as its stretch of the line. */
-function pillTone(mode: Mode) {
-  const tone = MODE_META[mode].tone
-  if (tone === 'walk') return 'border-2 border-dotted border-ink text-ink'
-  return tone === 'blue' ? 'bg-blue text-on-blue' : tone === 'green' ? 'bg-green text-on-green' : 'bg-ink text-on-ink'
-}
-
-/** Each way of travelling on a leg, in order, named beside the line in the line's own colour: no legend needed. */
-function SegmentPills({ segments }: { segments: Segment[] }) {
-  // Back-to-back stretches the same way are one.
-  const merged = segments.reduce<Segment[]>((out, x) => {
-    const last = out[out.length - 1]
-    if (last && last.mode === x.mode) out[out.length - 1] = { ...last, minutes: last.minutes + x.minutes }
-    else out.push({ ...x })
-    return out
-  }, [])
-  return (
-    <span className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
-      {merged.map((x, i) => (
-        <Fragment key={i}>
-          {i > 0 && <ChevronRight size={14} strokeWidth={2} className="shrink-0 text-muted" />}
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface py-0.5 pl-0.5 pr-2.5 t-small font-bold text-ink">
-            <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${pillTone(x.mode)}`}>
-              <ModeIcon mode={x.mode} size={14} />
-            </span>
-            {MODE_META[x.mode].label}
-            <span className="font-normal text-ink-2 tnum">{unbroken(duration(x.minutes))}</span>
-          </span>
-        </Fragment>
-      ))}
-    </span>
   )
 }
 
@@ -230,23 +196,18 @@ function Station({ status, icon: Icon, pulse, justDone, reduce, hollow, delay, r
   )
 }
 
-function stopTags(stop: { task?: StopView['task'] }) {
-  const t = stop.task
-  const tags: ReactNode[] = []
-  if (t?.fixedStart) tags.push(<FixedTag key="fx" at={t.fixedStart} />)
-  if (t?.window) tags.push(<HoursTag key="w" closesAt={t.window.closesAt} />)
-  if (t?.hoursUnknown) tags.push(<HoursUnknownTag key="h" />)
-  if (t?.notes) tags.push(<NotesTag key="n" />)
-  return tags
-}
+/** Where the traveller is about a stop, said in words beside its title (the yellow station already shows "now"). */
+type Whereabouts = 'here' | 'on the way' | 'left' | null
 
-function stopSpoken(stop: StopView, now: number) {
+function stopSpoken(stop: StopView, now: number, where: Whereabouts) {
   const parts = [hhmm(stop.time), stop.title, stop.area]
+  if (stop.kind === 'task' && stop.task!.durationMin > 0 && stop.status !== 'done') parts.push(`until ${hhmm(stop.end)}`)
   if (stop.task?.fixedStart) parts.push('fixed time')
   if (stop.task?.window) parts.push(`open till ${stop.task.window.closesAt}`)
   if (stop.task?.notes) parts.push('notes kept')
   if (stop.problem === 'closed') parts.push('closes before you can finish')
   if (stop.problem === 'late') parts.push('at risk: you may miss the fixed time')
+  parts.push(where === 'here' ? 'you’re here' : where === 'on the way' ? 'on the way' : where === 'left' ? 'you’ve left' : '')
   parts.push(stop.status === 'now' ? `now, ${hhmm(now)}` : stop.status === 'done' ? 'done' : '')
   return parts.filter(Boolean).join(', ')
 }
@@ -360,30 +321,28 @@ export function Timeline({ view, clock, change, reveal, onLeg, onStop, selectedS
           {stops.map((stop, i) => {
             const inLeg = legTo.get(stop.id)
             const outLeg = legFrom.get(stop.id)
-            const tags = stopTags(stop)
             const interactive = stop.kind === 'task' && !readOnly
             const finished = stop.status === 'done' || stop.task?.state === 'done'
-            const here = stop.status === 'now' && riding?.toId !== stop.id && departedFrom !== stop.id
+            // "Now" is said once, by the yellow station and the Now line; where the traveller is goes in quiet words.
+            const where: Whereabouts =
+              departedFrom === stop.id ? 'left' : stop.status === 'now' ? (riding?.toId === stop.id ? 'on the way' : 'here') : null
             const content = (
               <>
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className={`t-title transition-colors duration-[var(--dur-quick)] ${finished ? 'text-ink-2' : 'text-ink'}`}>{stop.title}</span>
                   {finished && stop.kind === 'task' && <Tag tone="green">Done</Tag>}
-                  {here && <Tag tone="yellow">You're here</Tag>}
-                  {stop.status === 'now' && riding?.toId === stop.id && <Tag tone="yellow">On the way</Tag>}
-                  {departedFrom === stop.id && <Tag tone="sunken">You’ve left</Tag>}
+                  {where === 'on the way' && <span className="t-small text-muted">On the way</span>}
+                  {where === 'left' && <span className="t-small text-muted">You’ve left</span>}
                 </span>
                 <span className="mt-0.5 block t-small text-muted">{stop.area}</span>
-                {stop.kind === 'task' && stop.task!.durationMin > 0 && !finished && (
-                  <span className="mt-0.5 block t-small text-ink-2 tnum">
-                    {hhmm(stop.time)} to {hhmm(stop.end)}, {duration(stop.task!.durationMin)}
-                  </span>
+                {stop.kind === 'task' && !finished && (
+                  <TaskFacts task={stop.task!} at={hhmm(stop.time)} until={stop.task!.durationMin > 0 ? hhmm(stop.end) : undefined} className="mt-0.5" />
                 )}
                 {stop.kind === 'start' && <span className="mt-0.5 block t-small text-muted">Where the day starts</span>}
                 {stop.kind === 'end' && <span className="mt-0.5 block t-small text-muted">Back for the night</span>}
-                {(tags.length > 0 || stop.problem) && !finished && (
+                {(stop.task?.notes || stop.problem) && !finished && (
                   <span className="mt-2 flex flex-wrap gap-2">
-                    {tags}
+                    {stop.task?.notes && <NotesTag />}
                     {stop.problem === 'late' && (
                       <Tag tone="red" icon={<TriangleAlert size={14} strokeWidth={1.75} aria-hidden="true" />}>
                         Late for the fixed time
@@ -420,12 +379,12 @@ export function Timeline({ view, clock, change, reveal, onLeg, onStop, selectedS
                   <div className="col-start-3 row-start-1 pb-5 pt-1">
                     {interactive ? (
                       <button type="button" onClick={() => onStop(stop)} className="-mx-2 -mt-1 block w-[calc(100%+1rem)] rounded-control px-2 py-1 text-left [@media(hover:hover)]:hover:bg-surface">
-                        <span className="sr-only">{stopSpoken(stop, clock)}</span>
+                        <span className="sr-only">{stopSpoken(stop, clock, where)}</span>
                         <span aria-hidden="true">{content}</span>
                       </button>
                     ) : (
                       <div className="-mt-1 py-1">
-                        <span className="sr-only">{stopSpoken(stop, clock)}</span>
+                        <span className="sr-only">{stopSpoken(stop, clock, where)}</span>
                         <span aria-hidden="true">{content}</span>
                       </div>
                     )}
@@ -463,42 +422,35 @@ export function Timeline({ view, clock, change, reveal, onLeg, onStop, selectedS
                     </div>
                     <div className="py-2 pb-5">
                       <LegButton readOnly={readOnly} done={outLeg.status === 'done'} label={legSpoken(outLeg)} onClick={() => onLeg(outLeg)} selected={selectedSeq === outLeg.seq}>
-                        {outLeg.status === 'done' ? (
-                          <span className="flex items-center gap-2">
-                            <ModeChain segments={outLeg.segments} size={16} muted />
-                            <span className="t-small font-bold text-muted">{outLeg.label}</span>
-                          </span>
-                        ) : (
-                          <SegmentPills segments={outLeg.segments} />
-                        )}
+                        {/* A leg in two lines (calm-ui.md 2.5): how, then when, how long and the fare. The minutes of each
+                            way of travelling are a tap away, in Leg detail. Icons flow with the words, so a narrow
+                            column wraps the words under them. */}
+                        <span className={`block t-small font-bold ${outLeg.status === 'done' ? 'text-muted' : 'text-ink'}`}>
+                          <ModeChain segments={outLeg.segments} size={outLeg.status === 'done' ? 16 : 18} muted={outLeg.status === 'done'} className="mr-1.5 align-middle" />
+                          {outLeg.label}
+                        </span>
                         {outLeg.status === 'done' ? (
                           <span className="mt-0.5 block t-small text-muted tnum">
-                            Travelled, {outLeg.estimate ? 'about ' : ''}
-                            {unbroken(duration(outLeg.travelMin))}, {outLeg.fareInr ? rupees(outLeg.fareInr) : 'free'}
+                            Travelled, {unbroken(`${outLeg.estimate ? 'about ' : ''}${duration(outLeg.travelMin)}`)}, {outLeg.fareInr ? rupees(outLeg.fareInr) : 'free'}
                           </span>
                         ) : (
                           <>
-                            <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 t-small text-ink-2 tnum">
-                              <span className="inline-flex items-center gap-1.5 font-bold text-ink">
-                                <Navigation size={14} strokeWidth={2} className="shrink-0" />
-                                Leave {outLeg.leaveBy}
-                              </span>
-                              <span className="inline-flex items-center gap-1.5">
-                                <Clock size={14} strokeWidth={2} className="shrink-0 text-muted" />
-                                {outLeg.estimate ? 'About ' : ''}
-                                {unbroken(duration(outLeg.travelMin))}, {outLeg.fareInr ? rupees(outLeg.fareInr) : 'free'}
-                              </span>
+                            {/* Each fact is kept whole, so a narrow column breaks the line only after a comma. */}
+                            <span className="mt-1 block t-small text-ink-2 tnum">
+                              <Navigation size={14} strokeWidth={2} aria-hidden="true" className="mr-1.5 inline-block align-middle text-ink" />
+                              <span className="font-bold text-ink">{unbroken(`Leave ${outLeg.leaveBy}`)}</span>, {unbroken(`${outLeg.estimate ? 'about ' : ''}${duration(outLeg.travelMin)}`)},{' '}
+                              {outLeg.fareInr ? rupees(outLeg.fareInr) : 'free'}
                             </span>
                             {outLeg.waitMin >= 10 && (
-                              <span className="mt-1 flex items-center gap-1.5 t-small text-muted tnum">
-                                <Hourglass size={14} strokeWidth={2} className="shrink-0" />
-                                Arrive {outLeg.arriveAt}, {unbroken(duration(outLeg.waitMin))} early
+                              <span className="mt-0.5 block t-small text-muted tnum">
+                                <Hourglass size={14} strokeWidth={2} aria-hidden="true" className="mr-1.5 inline-block align-middle" />
+                                {unbroken(`Arrive ${outLeg.arriveAt}`)}, {unbroken(`${duration(outLeg.waitMin)} early`)}
                               </span>
                             )}
                           </>
                         )}
                         {(outLeg.rough || outLeg.raasta) && outLeg.status !== 'done' && (
-                          <span className="mt-2 flex flex-wrap gap-2">
+                          <span className="mt-1.5 flex flex-wrap gap-2">
                             {outLeg.rough && <RoughTag />}
                             {outLeg.raasta && <RouteCheckTag verified={outLeg.raasta.status === 'verified'} />}
                           </span>
@@ -551,10 +503,13 @@ function TomorrowRow({ item, change, reduce, layoutT, extra }: { item: TomorrowI
       <div className="relative pb-5 pt-1">
         <span className="block t-title text-ink">{item.title}</span>
         <span className="block t-small text-muted">{item.area}</span>
+        <TaskFacts task={item.task} at={hhmm(item.time)} className="mt-0.5" />
         {extra}
-        <span className="mt-2 flex flex-wrap gap-2">
-          {item.moved ? <Tag tone="grey-outline">Moved from today</Tag> : item.task.fixedStart ? <FixedTag at={item.task.fixedStart} /> : null}
-        </span>
+        {item.moved && (
+          <span className="mt-2 flex flex-wrap gap-2">
+            <Tag tone="grey-outline">Moved from today</Tag>
+          </span>
+        )}
       </div>
     </motion.li>
   )

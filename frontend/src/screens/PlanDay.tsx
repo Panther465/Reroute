@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, ChevronRight, Hotel, MapPin, Plus, Sparkles, TriangleAlert } from 'lucide-react'
+import { CalendarPlus, ChevronRight, Hotel, MapPin, Plus, Sparkles, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { EASE_OUT } from '@/lib/motion'
 import { keyIsSpent, useSubmitKey } from '@/lib/submitKey'
@@ -16,9 +16,9 @@ import { Button, ButtonLink } from '@/components/ui/Button'
 import { Field, FieldError } from '@/components/ui/Field'
 import { Sheet } from '@/components/ui/Sheet'
 import { Banner, ErrorState, LoadingRegion, Skeleton } from '@/components/ui/States'
-import { DurationTag, FixedTag, HoursTag, PriorityTag, Tag } from '@/components/ui/Tag'
+import { Tag, TaskFacts } from '@/components/ui/Tag'
 import { addTask, moveTaskToDay, saveTaskEdit, type EditOutcome } from '@/lib/actions'
-import { duration, hhmm, lowerFirst } from '@/lib/format'
+import { duration, hhmm, lowerFirst, unbroken } from '@/lib/format'
 import { CALENDAR_SCOPE, googleEnabled, requestGoogleCode } from '@/lib/google'
 import { useDocumentTitle, useOnline } from '@/lib/hooks'
 import { T } from '@/lib/i18n'
@@ -28,19 +28,36 @@ import { addDays, buildDay, dayLabel, localMinutes, todayOf, weekday } from '@/l
 import { AiPlannerSheet } from './AiPlannerSheet'
 import { TaskFormSheet, tripDays } from './TaskForm'
 
-function TaskTags({ task, trip }: { task: Task; trip: Trip }) {
-  return (
-    <span className="mt-2 flex flex-wrap gap-2">
-      {task.fixedStart && <FixedTag at={hhmm(localMinutes(task.fixedStart, task.day, trip.utcOffset))} />}
-      {task.window && <HoursTag closesAt={task.window.closesAt} />}
-      {task.durationMin > 0 && <DurationTag min={task.durationMin} />}
-      <PriorityTag priority={task.priority} />
-      {task.state === 'done' && <Tag tone="green">Done</Tag>}
-      {task.state === 'skipped' && <Tag tone="sunken">Skipped</Tag>}
-      {task.state === 'moved' && <Tag tone="sunken">Moved to {weekday(task.day)}</Tag>}
-    </span>
-  )
+/** What happened to a task, as a tag (a state, not a fact: calm-ui.md 2.3). */
+function TaskState({ task }: { task: Task }) {
+  if (task.state === 'done') return <Tag tone="green">Done</Tag>
+  if (task.state === 'skipped') return <Tag tone="sunken">Skipped</Tag>
+  if (task.state === 'moved') return <Tag tone="sunken">Moved to {weekday(task.day)}</Tag>
+  return null
 }
+
+/** "Wednesday 14 October", kept as "Wednesday" and "14 October" when it has to wrap, never "October" alone. */
+const date = (day: string) => dayLabel(day).replace(/ (\d+) /, ' $1 ')
+
+/** "14 October", in the trip's own calendar. */
+const dayMonth = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/** "14 to 15 October": the month once when both days are in it, else "30 October to 2 November". Kept whole, so the
+ * summary line breaks after the city's comma. */
+function tripDates(start: string, end: string) {
+  if (start === end) return unbroken(dayMonth(start))
+  if (start.slice(0, 7) !== end.slice(0, 7)) return `${unbroken(dayMonth(start))} to ${unbroken(dayMonth(end))}`
+  return unbroken(`${Number(start.slice(8))} to ${dayMonth(end)}`)
+}
+
+/** "Today, Wednesday 14 October", "Tomorrow, Thursday 15 October", else the date. */
+function dayHeading(day: string, nowDay: string) {
+  return day === nowDay ? `Today, ${date(day)}` : day === addDays(nowDay, 1) ? `Tomorrow, ${date(day)}` : date(day)
+}
+
+// Small tertiary links (Your trips, Describe your day…): the tertiary button's underlined words, at the small size,
+// still in a 48 px target. t-small comes after t-button in index.css, so it sets the size; font-bold keeps the weight.
+const smallLink = 't-small font-bold'
 
 /** Order within a day, in minutes after midnight: planned time, else fixed time, else opening time. */
 function sortKey(t: Task, trip: Trip, planned: Map<string, { start: number }>) {
@@ -70,23 +87,36 @@ function TaskRow({
   move?: { label: string; busy: boolean; onMove: () => void }
 }) {
   const done = task.state === 'done' || task.state === 'skipped'
+  const fixedAt = task.fixedStart ? hhmm(localMinutes(task.fixedStart, task.day, trip.utcOffset)) : null
+  const range = when && !done ? when : undefined
   return (
     <li>
-      <button type="button" disabled={disabled || done} onClick={onOpen} className="flex w-full items-start gap-3 px-4 py-4 text-left disabled:cursor-default [@media(hover:hover)]:hover:enabled:bg-sunken/60">
-        <StopIcon title={task.title} size={20} className={`mt-0.5 shrink-0 ${done ? 'text-muted' : issue ? 'text-red-ink' : 'text-ink-2'}`} />
+      <button type="button" disabled={disabled || done} onClick={onOpen} className="flex w-full items-start gap-3 px-4 py-3.5 text-left disabled:cursor-default [@media(hover:hover)]:hover:enabled:bg-sunken/60">
+        {/* Icons one title line tall, so they sit on the title's line at any text size. */}
+        <span className="flex h-[1lh] shrink-0 items-center t-title">
+          <StopIcon title={task.title} size={20} className={done ? 'text-muted' : issue ? 'text-red-ink' : 'text-ink-2'} />
+        </span>
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span className={`t-title ${done ? 'text-ink-2 line-through decoration-1' : 'text-ink'}`}>{task.title}</span>
-            {when && !done && (
-              <span className="t-small font-bold text-ink tnum">
-                {hhmm(when.start)} to {hhmm(when.end)}
+          {/* The title and when, then where, then the facts in words. The times keep one column on the right, never a
+              line of their own: when a long title needs the room, the end goes under the start ("15:40", "to 16:25")
+              and the title wraps between words beside them. */}
+          <span className="flex items-baseline justify-between gap-x-3">
+            <span className={`min-w-0 break-words t-title ${done ? 'text-ink-2 line-through decoration-1' : 'text-ink'}`}>{task.title}</span>
+            {range && (
+              <span className="text-right t-small font-bold text-ink tnum">
+                {hhmm(range.start)} <span className="whitespace-nowrap">to {hhmm(range.end)}</span>
               </span>
             )}
           </span>
           <span className="block t-small text-muted">
             {task.place.name}, {task.place.area}
           </span>
-          <TaskTags task={task} trip={trip} />
+          <TaskFacts task={{ ...task, fixedStart: fixedAt }} planned={range && hhmm(range.start)} className="mt-1" />
+          {(task.state === 'done' || task.state === 'skipped' || task.state === 'moved') && (
+            <span className="mt-2 flex flex-wrap gap-2">
+              <TaskState task={task} />
+            </span>
+          )}
           {issue && (
             <span className="mt-2 flex items-start gap-1.5 t-small text-red-ink">
               <TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" />
@@ -94,7 +124,11 @@ function TaskRow({
             </span>
           )}
         </span>
-        {!done && !disabled && <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" className="mt-2.5 shrink-0 text-muted" />}
+        {!done && !disabled && (
+          <span className="flex h-[1lh] shrink-0 items-center t-title">
+            <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" className="text-muted" />
+          </span>
+        )}
       </button>
       {move && (
         <div className="-mt-1 pb-4 pl-[4.25rem] pr-4">
@@ -494,7 +528,6 @@ export default function PlanDay() {
       if (leg.taskId) planned.set(leg.taskId, { start: localMinutes(leg.taskStart, trip.activePlan.day, trip.utcOffset), end: localMinutes(leg.taskEnd, trip.activePlan.day, trip.utcOffset) })
     }
   }
-  const open = trip.tasks.filter((x) => x.state !== 'done' && x.state !== 'skipped')
   // Say which tasks the active plan leaves out, so none of them quietly disappears.
   const dayView = trip.activePlan ? buildDay(trip) : null
   // A task the plan leaves out can move to the next day of the trip in one tap, as on Today.
@@ -573,50 +606,45 @@ export default function PlanDay() {
       <h1 tabIndex={-1} className="t-display-1 text-ink lg:col-span-2">
         <T k={trip.activePlan ? 'Your trip' : 'New trip'} />
       </h1>
-      <div className="lg:col-start-2 lg:row-start-2">
-      {/* The trip at a glance: an icon names each fact, the words carry it. */}
-      <dl className="mt-6 flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-        {(
-          [
-            [MapPin, 'City', trip.cityName],
-            [CalendarDays, 'Dates', trip.startDate === trip.endDate ? dayLabel(trip.startDate) : `${dayLabel(trip.startDate)} to ${dayLabel(trip.endDate)}`],
-            [Hotel, 'Staying at', trip.stayLabel],
-          ] as const
-        ).map(([Icon, term, value]) => (
-          <div key={term} className="flex items-start gap-3">
-            <dt className="flex shrink-0 pt-0.5 text-muted">
-              <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-              <span className="sr-only">{term}</span>
-            </dt>
-            <dd className="t-title text-ink">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {trip.sample && <p className="mt-2 t-small text-muted">This is the sample demo trip. Its places and travel times are sample data.</p>}
-      <p className="mt-2 flex flex-wrap gap-x-4">
-        {!trip.sample && (
-          <Button variant="tertiary" size="md" className="-ml-2" onClick={() => setEditing(true)} disabled={!online}>
-            Change dates or stay
+      {/* The trip in two short lines, a card beside the tasks on a desktop: the city and dates, then where you stay, then
+          the small links that change it. The tasks are what this screen is for, so they come straight after. */}
+      <div className="mt-3 lg:col-start-2 lg:row-start-2 lg:mt-6 lg:self-start lg:rounded-card lg:border lg:border-line lg:bg-surface lg:px-5 lg:pb-2 lg:pt-4">
+        <p className="t-title text-ink">
+          {trip.cityName}, {tripDates(trip.startDate, trip.endDate)}
+        </p>
+        <p className="flex items-start gap-1.5 t-small text-ink-2">
+          <span className="flex h-[1lh] shrink-0 items-center text-muted">
+            <Hotel size={16} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="sr-only">Staying at </span>
+            {trip.stayLabel}
+          </span>
+        </p>
+        {/* The demo bar says "Demo"; here the trip says what it is (Today doesn't). */}
+        {trip.sample && <p className="mt-1 t-small text-muted">Sample trip: places and times are sample data.</p>}
+        <p className="flex flex-wrap gap-x-4">
+          {!trip.sample && (
+            <Button variant="tertiary" size="md" className={`-ml-2 ${smallLink}`} onClick={() => setEditing(true)} disabled={!online}>
+              Change dates or stay
+            </Button>
+          )}
+          <Button variant="tertiary" size="md" className={`-ml-2 ${smallLink}`} onClick={() => setTripsOpen(true)}>
+            Your trips
           </Button>
-        )}
-        <Button variant="tertiary" size="md" className="-ml-2" onClick={() => setTripsOpen(true)}>
-          Your trips
-        </Button>
-        <Button variant="tertiary" size="md" className="-ml-2" onClick={() => setCreating(true)} disabled={!online}>
-          Start a new trip
-        </Button>
-      </p>
-      <TripSwitcher open={tripsOpen} onOpenChange={setTripsOpen} />
-      {!trip.sample && <EditTripSheet trip={trip} open={editing} onOpenChange={setEditing} />}
+          <Button variant="tertiary" size="md" className={`-ml-2 ${smallLink}`} onClick={() => setCreating(true)} disabled={!online}>
+            Start a new trip
+          </Button>
+        </p>
+        <TripSwitcher open={tripsOpen} onOpenChange={setTripsOpen} />
+        {!trip.sample && <EditTripSheet trip={trip} open={editing} onOpenChange={setEditing} />}
       </div>
 
       <section className="mt-8 lg:col-start-1 lg:row-span-3 lg:row-start-2 lg:mt-6" aria-labelledby="tasks-h">
-        <div className="flex items-end justify-between gap-3">
-          <h2 id="tasks-h" className="t-display-2 text-ink">
-            <T k="Your tasks" />
-          </h2>
-          {trip.tasks.length > 0 && <span className="whitespace-nowrap t-small text-muted">{open.length} to do</span>}
-        </div>
+        {/* One count per day, beside its date: no total over them. */}
+        <h2 id="tasks-h" className="t-display-2 text-ink">
+          <T k="Your tasks" />
+        </h2>
         {trip.tasks.length === 0 ? (
           <div className="mt-4 flex flex-col gap-4">
             {ai && (
@@ -651,14 +679,12 @@ export default function PlanDay() {
               const headingId = `day-${day}`
               return (
                 <section key={day} aria-labelledby={headingId}>
-                  {/* On a narrow phone the count goes under the date, whole, rather than "2 to" and "do". */}
-                  <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h3 id={headingId} className="t-title text-ink">
-                      {dayLabel(day)}
+                  {/* The day in words and its count on the right; on a narrow phone the date wraps, the count stays whole. */}
+                  <div className="mb-2 flex items-baseline justify-between gap-3">
+                    <h3 id={headingId} className="min-w-0 t-title text-ink">
+                      {dayHeading(day, nowDay)}
                     </h3>
-                    {day === nowDay && <Tag tone="green">Today</Tag>}
-                    {day === addDays(nowDay, 1) && <Tag tone="grey-outline">Tomorrow</Tag>}
-                    <span className="ml-auto whitespace-nowrap t-small text-muted">{openTasks.length === 0 ? 'Nothing to do' : `${openTasks.length} to do`}</span>
+                    {tasks.length > 0 && <span className="shrink-0 whitespace-nowrap t-small text-muted">{openTasks.length === 0 ? 'Nothing to do' : `${openTasks.length} to do`}</span>}
                   </div>
                   {openTasks.length > 0 ? (
                     <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
@@ -696,21 +722,22 @@ export default function PlanDay() {
             })}
           </div>
         )}
-        <div className="mt-4 flex flex-wrap gap-3">
+        {/* One quiet button to add a task; the other ways in are links beside it. */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           {trip.tasks.length > 0 && (
             <>
-              {ai && (
-                <Button variant="secondary" size="md" icon={<Sparkles size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => setAiOpen(true)} disabled={!online}>
-                  Describe your day
-                </Button>
-              )}
               <Button variant="secondary" size="md" icon={<Plus size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => openForm(null)} disabled={!online}>
                 <T k="Add a task" />
               </Button>
+              {ai && (
+                <Button variant="tertiary" size="md" className={`-ml-2 ${smallLink}`} icon={<Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />} onClick={() => setAiOpen(true)} disabled={!online}>
+                  Describe your day
+                </Button>
+              )}
             </>
           )}
           {googleEnabled && (
-            <Button variant="secondary" size="md" icon={<CalendarPlus size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => setImportOpen(true)} disabled={!online}>
+            <Button variant="tertiary" size="md" className={`-ml-2 ${smallLink}`} icon={<CalendarPlus size={16} strokeWidth={1.75} aria-hidden="true" />} onClick={() => setImportOpen(true)} disabled={!online}>
               Import from Google Calendar
             </Button>
           )}
@@ -718,7 +745,8 @@ export default function PlanDay() {
         {!online && <p className="mt-2 t-small text-ink-2">Adding and editing tasks needs a connection.</p>}
       </section>
 
-      <div className="mt-10 lg:col-start-2 lg:row-start-3 lg:mt-6 lg:self-start lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-5">
+      {/* The one green button on Plan, straight after the tasks. */}
+      <div className="mt-8 lg:col-start-2 lg:row-start-3 lg:mt-4 lg:self-start lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-5">
         {planning === 'drawing' ? (
           <div role="status" className="flex min-h-[52px] items-center gap-4 rounded-control bg-surface px-5">
             <DrawLine />
@@ -744,20 +772,20 @@ export default function PlanDay() {
             </p>
           )
         )}
+        <p className="mt-2 t-small text-muted">
+          Plans {dayLabel(trip.day)}. Times and fares are estimates; nothing is booked.
+        </p>
         {trip.activePlan && (
-          <p className="mt-3">
-            <ButtonLink to="/why" variant="tertiary" size="md" className="-ml-2">
+          <p>
+            <ButtonLink to="/why" variant="tertiary" size="md" className={`-ml-2 ${smallLink}`}>
               Why this plan?
             </ButtonLink>
           </p>
         )}
-        <p className="mt-2 t-small text-muted">
-          Plans {dayLabel(trip.day)}. Times and fares are estimates; nothing is booked.
-        </p>
         {!online && <p className="mt-2 t-small text-ink-2">Planning needs a connection. Your plan so far still works.</p>}
       </div>
 
-      <TripBookings trip={trip} className="mt-10 lg:col-start-2 lg:row-start-4 lg:mt-8 lg:self-start" />
+      <TripBookings trip={trip} className="mt-8 lg:col-start-2 lg:row-start-4 lg:mt-10 lg:self-start" />
 
       <TaskFormSheet trip={trip} open={form.open} onOpenChange={(o) => setForm((f) => ({ ...f, open: o }))} initial={form.task} onSave={saveTask} onRemove={removeTask} />
       {googleEnabled && (

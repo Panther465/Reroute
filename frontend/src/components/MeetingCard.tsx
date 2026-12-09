@@ -31,9 +31,9 @@ export function InMeetingCard({ meeting, view, clock }: { meeting: Meeting; view
       <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
         <span className="t-title text-ink-2">until</span>
         <span className="t-time-lg tnum text-ink">{hhmm(meeting.end)}</span>
-        {left > 0 && <span className="t-title text-ink-2 tnum">{unbroken(duration(left))} left</span>}
+        {left > 0 && <span className="t-body text-muted tnum">{unbroken(duration(left))} left</span>}
       </p>
-      <h2 id="meeting-title" className="mt-3 t-title text-ink">
+      <h2 id="meeting-title" className="mt-2 t-title text-ink">
         {meeting.title} at {meeting.place}, {meeting.area}
       </h2>
       <div
@@ -47,16 +47,20 @@ export function InMeetingCard({ meeting, view, clock }: { meeting: Meeting; view
       >
         <div className="h-full rounded-full bg-green transition-[width] duration-[var(--dur-base)]" style={{ width: `${gone * 100}%` }} />
       </div>
-      <p className="mt-3 flex gap-2 t-small text-ink-2">
-        <BellOff size={16} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />
+      {/* Two quiet lines: why nothing rings, and what's next. */}
+      <p className="mt-3 flex gap-2 t-small text-muted">
+        <span className="flex h-[1lh] shrink-0 items-center">
+          <BellOff size={16} strokeWidth={1.75} aria-hidden="true" />
+        </span>
         {hasRico ? 'Rico and alerts that can wait stay quiet till then.' : 'Alerts that can wait stay quiet till then.'}
       </p>
       {leg && to && (
-        <p className="mt-2 t-small text-ink-2 tnum">
+        <p className="mt-1 t-small text-ink-2 tnum">
           Next: leave at <span className="font-bold text-ink">{leg.leaveBy}</span> for {to.kind === 'end' ? 'your stay' : `the ${lowerFirst(to.title)}`}.
         </p>
       )}
-      <Button variant="secondary" size="md" className="mt-4" onClick={() => {
+      {/* When the words wrap on a narrow phone they read as a sentence beside the icon, not centred in the box. */}
+      <Button variant="secondary" size="md" className="mt-4 justify-start text-left" onClick={() => {
           checkIn(meeting.tripId, view, clock, meeting.taskId)
           debrief(meeting)
         }}

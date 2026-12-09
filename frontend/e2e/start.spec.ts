@@ -93,6 +93,9 @@ test('start a trip on one screen: describe the day, check the tasks, and it is p
   await expect(trips.getByRole('heading', { name: 'Your trips' })).toBeVisible()
   await expect(trips.getByRole('listitem')).toHaveCount(2)
   await trips.getByRole('button', { name: /Sample trip/ }).click()
+  // Today shows it (the city, not a tag); Plan, where the trip is, says it is the sample one.
+  await expect(page.getByRole('heading', { level: 1, name: 'Bengaluru' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Plan', exact: true }).click()
   await expect(page.getByRole('main').getByText('Sample trip')).toBeVisible()
 })
 

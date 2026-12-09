@@ -1,4 +1,4 @@
-import { BellRing, Car, CarTaxiFront, ChevronDown, CircleCheck, LocateFixed, Map as MapIcon, MapPin, MapPinned, Navigation, Plane, Plus, Route, Scale, Share2, Ticket, TrainFront, TriangleAlert, X } from 'lucide-react'
+import { BellRing, CarTaxiFront, ChevronDown, CircleCheck, LocateFixed, MapPin, MapPinned, Navigation, Plane, Plus, Route, Share2, Ticket, TrainFront, TriangleAlert, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation as useRouterLocation, useNavigate } from 'react-router'
 import { useAiHelperEnabled, useBookings, useBookingsEnabled, useCurrentTripId, useDay, useTrip } from '@/api/queries'
@@ -13,9 +13,7 @@ import { TodaySkeleton } from '@/components/TodaySkeleton'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/IconButton'
 import { Banner, EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
-import { Tag } from '@/components/ui/Tag'
 import { TellThemSheet } from '@/components/TellThemSheet'
-import { ThemeToggle } from '@/components/ThemeToggle'
 import { ApiError } from '@/api/client'
 import { applyServerChange, checkIn, moveTaskToDay, playLater, playTaskEdit, replanDay, undo, undoVersionOf } from '@/lib/actions'
 import { duration, lowerFirst } from '@/lib/format'
@@ -82,19 +80,17 @@ export function TodayHeader({
   onTrips?: () => void
 }) {
   const day = `${dayLabel(trip.day)}, day ${trip.dayIndex} of ${trip.dayCount}`
-  const desktop = useIsDesktop()
   return (
+    // The city, the day and how it's going; nothing else (calm-ui.md 3: "Sample trip" is on Plan, where the trip is,
+    // and the theme is in Me and the desktop's top bar).
     <header>
       {/* Only the title shares its row with the buttons; the date and the status below get the whole width. */}
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 tabIndex={-1} className="min-w-0 break-words t-display-1 text-ink">
-            {trip.cityName}
-          </h1>
-          {/* The demo bar above says "Demo"; the trip only says what it is. */}
-          {trip.sample && <Tag tone="grey-outline">Sample trip</Tag>}
-        </div>
-        <div className="-mr-2 flex shrink-0 items-center">
+        <h1 tabIndex={-1} className="min-w-0 break-words t-display-1 text-ink">
+          {trip.cityName}
+        </h1>
+        {/* Centred on the title's first line rather than below it: the row is only as tall as the title. */}
+        <div className="-my-1.5 -mr-2 flex shrink-0 items-center">
           {onAdd && (
             <IconButton label="Add to today" onClick={onAdd}>
               <Plus size={24} strokeWidth={1.75} aria-hidden="true" />
@@ -103,12 +99,10 @@ export function TodayHeader({
           <IconButton label="Share live trip" onClick={onShare}>
             <Share2 size={24} strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
-          {/* Under 360 px "Bengaluru" needs its room: the theme is in Me too. */}
-          {!desktop && <ThemeToggle className="text-ink max-[359px]:hidden" />}
         </div>
       </div>
       {onTrips ? (
-        <button type="button" onClick={onTrips} className="-mx-1 mt-0.5 block min-h-12 rounded-control px-1 py-1 text-left t-body text-ink-2 [@media(hover:hover)]:hover:bg-sunken">
+        <button type="button" onClick={onTrips} className="-mx-1 mt-1 block min-h-12 rounded-control px-1 py-1 text-left t-body text-ink-2 [@media(hover:hover)]:hover:bg-sunken">
           {`${dayLabel(trip.day)}, `}
           {/* "day 1 of 2" and the chevron wrap together, never split across lines. */}
           <span className="whitespace-nowrap">
@@ -120,11 +114,10 @@ export function TodayHeader({
       ) : (
         <p className="mt-1 t-body text-ink-2">{day}</p>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4">
+      <div className="flex flex-wrap items-center gap-x-5">
         <StatusPill live={status} onOpen={onLog} />
         {trip.activePlan && (
-          <Link to="/why" className="inline-flex min-h-12 items-center gap-1.5 rounded-control t-small font-bold text-ink-2 underline decoration-line-strong decoration-2 underline-offset-4 [@media(hover:hover)]:hover:text-ink">
-            <Scale size={16} strokeWidth={2} aria-hidden="true" />
+          <Link to="/why" className="inline-flex min-h-12 items-center rounded-control t-small text-muted underline decoration-1 underline-offset-4 [@media(hover:hover)]:hover:text-ink">
             Why this plan?
           </Link>
         )}
@@ -523,23 +516,29 @@ export default function Today() {
       })
   }
 
-  // The mini map on phones (desktop has the big map beside), and the switch to show the traveller on it.
-  const miniMap = guide && (
-    <div className="flex flex-col gap-3">
-      {!desktop && (
-        // The map is a picture of the leg; the link laid over it (not around it) opens the full map and directions.
-        <div className="relative">
-          <LazyMap compact lines={miniLines} points={miniPoints} stations={stationDots([paths.get(guide.leg.seq)])} label={`Map to ${guide.to.title}`} className="h-36" me={fix} />
-          <Link to={`/leg/${guide.leg.seq}`} aria-label={`Map and directions to ${guide.to.title}`} className="absolute inset-x-0 top-0 h-36 rounded-card" />
-        </div>
-      )}
-      {guide.riding && !tracking && geolocationSupported && (
-        <Button variant="secondary" size="md" className="self-start" icon={<LocateFixed size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => void track()}>
-          Show me on the map
-        </Button>
-      )}
+  // The mini map on phones (desktop has the big map beside): a strip of the leg while riding, where the live position
+  // matters. The map is a picture of the leg; the link laid over it (not around it) opens the full map and directions.
+  // Before leaving it would push the timeline off the first screen, so a small Map link beside Turn by turn opens the
+  // same page.
+  const mapTo = guide && `/leg/${guide.leg.seq}`
+  const miniMap = guide && mapTo && !desktop && guide.riding && (
+    <div className="relative">
+      <LazyMap compact lines={miniLines} points={miniPoints} stations={stationDots([paths.get(guide.leg.seq)])} label={`Map to ${guide.to.title}`} className="h-33" me={fix} />
+      <Link to={mapTo} aria-label={`Map and directions to ${guide.to.title}`} className="absolute inset-x-0 top-0 h-33 rounded-card" />
     </div>
   )
+  const mapLink = guide && mapTo && !desktop && !guide.riding && !samePlace(guide.leg) && (
+    <ButtonLink to={mapTo} variant="tertiary" size="md" aria-label={`Map and directions to ${guide.to.title}`} className="t-small font-bold">
+      Map
+    </ButtonLink>
+  )
+  // While riding, the switch to show the traveller on the map sits beside Turn by turn.
+  const showMe = !!guide?.riding && !tracking && geolocationSupported && (
+    <Button variant="secondary" size="md" icon={<LocateFixed size={20} strokeWidth={1.75} aria-hidden="true" />} onClick={() => void track()}>
+      Show me on the map
+    </Button>
+  )
+  const next = <NextCard view={view} clock={clock} guide={guide} miniMap={miniMap || undefined} actions={mapLink || showMe || undefined} />
 
   const banners = (
     <div className="flex flex-col gap-2 empty:hidden">
@@ -618,19 +617,21 @@ export default function Today() {
   }
   const doneName = target ? tl('the {task}', { task: lowerFirst(target.title) }) : null
 
+  // The phone's bar is slim (48 px buttons) so the timeline keeps the screen; the desktop's has the room for 52 px.
+  const barSize = desktop ? 'lg' : 'md'
   const primary = leaving ? (
-    <Button variant="primary" onClick={once(leave)} icon={<Navigation size={20} strokeWidth={1.75} aria-hidden="true" />}>
+    <Button variant="primary" size={barSize} onClick={once(leave)} icon={<Navigation size={20} strokeWidth={1.75} aria-hidden="true" />}>
       <T k="I've left" />
     </Button>
   ) : target ? (
-    <Button variant="primary" onClick={once(doCheckIn)} icon={<CircleCheck size={20} strokeWidth={1.75} aria-hidden="true" />}>
+    <Button variant="primary" size={barSize} onClick={once(doCheckIn)} icon={<CircleCheck size={20} strokeWidth={1.75} aria-hidden="true" />}>
       <T k="Mark done" />
       <span className="sr-only" lang={doneName?.lang}>
         : {doneName?.text}
       </span>
     </Button>
   ) : (
-    <Button variant="secondary" disabled>
+    <Button variant="secondary" size={barSize} disabled>
       On your way back
     </Button>
   )
@@ -639,7 +640,7 @@ export default function Today() {
   // the narrowest phones no icons, so "Mark done" does too.
   const actions = !view.done && clock >= 0 && (
     <div className="@container grid grid-cols-2 gap-3 [&>button]:px-3 @max-[300px]:[&>button>svg:not(.animate-spin)]:hidden">
-      <Button variant="destructive" onClick={() => openLate()} disabled={!target}>
+      <Button variant="destructive" size={barSize} onClick={() => openLate()} disabled={!target}>
         <T k="Running late" />
       </Button>
       {primary}
@@ -655,6 +656,8 @@ export default function Today() {
       return stop && at ? [{ id: `leg-${leg.seq}-${i}`, lngLat: at, kind: 'stop' as const, label: stop.title, icon: stopIcon(stop.title, stop.kind), state: i ? 'next' : 'later' }] : []
     })
   const linkButton = '-ml-1 inline-flex min-h-12 items-center gap-1.5 rounded-control px-1 t-small font-bold text-ink underline decoration-2 underline-offset-4'
+  // The next leg's Map and Book a cab: two small links side by side, words only, so they share one line on a phone.
+  const legLink = '-ml-1 inline-flex min-h-12 items-center rounded-control px-1 t-small font-bold text-ink underline decoration-2 underline-offset-4 [@media(hover:hover)]:hover:bg-sunken'
   const legMap = (leg: LegView) => {
     if (leg.status === 'done') return null
     const open = mapSeq === leg.seq
@@ -667,11 +670,10 @@ export default function Today() {
     if (!ride && !open && leg.seq !== activeSeq) return null
     if (samePlace(leg)) return null
     return (
-      <div className="mt-1.5">
+      <div className="mt-0.5">
         <div className="flex flex-wrap items-center gap-x-4">
           {!desktop && (
-            <button type="button" aria-expanded={open} aria-controls={open ? regionId : undefined} onClick={() => setMapSeq(open ? null : leg.seq)} className={linkButton}>
-              <MapIcon size={18} strokeWidth={1.75} aria-hidden="true" />
+            <button type="button" aria-expanded={open} aria-controls={open ? regionId : undefined} onClick={() => setMapSeq(open ? null : leg.seq)} className={legLink}>
               {open ? 'Hide map' : 'Map'}
             </button>
           )}
@@ -681,8 +683,7 @@ export default function Today() {
               {String(ride.details.providerLabel)}, {String(ride.details.plate)}, OTP {String(ride.details.otp)}
             </button>
           ) : bookingsOn && (
-            <button type="button" onClick={() => setCabFor({ toId: leg.toId, name: to?.title ?? 'the next stop' })} className={linkButton}>
-              <Car size={18} strokeWidth={1.75} aria-hidden="true" />
+            <button type="button" onClick={() => setCabFor({ toId: leg.toId, name: to?.title ?? 'the next stop' })} className={legLink}>
               Book a cab
             </button>
           )}
@@ -775,13 +776,14 @@ export default function Today() {
       <div className="mx-auto grid max-w-[1440px] grid-cols-[420px_minmax(0,1fr)] gap-8 px-8">
         <section aria-label="Your day" className="flex min-h-[calc(100dvh-64px)] flex-col pt-8">
           {header}
-          <div className="mt-5 flex flex-col gap-4">
+          {/* One rhythm (calm-ui.md 2.7): 16 px inside a group, 40 px between sections on a desktop, 32 on a phone. */}
+          <div className="mt-6 flex flex-col gap-4">
             {banners}
             {debrief && !meeting && <DebriefCard meeting={debrief} />}
-            {meeting ? <InMeetingCard meeting={meeting} view={view} clock={clock} /> : <NextCard view={view} clock={clock} guide={guide} miniMap={miniMap} />}
+            {meeting ? <InMeetingCard meeting={meeting} view={view} clock={clock} /> : next}
             <NotInPlan trip={trip} view={view} />
           </div>
-          <div className="mt-8 flex-1">
+          <div className="mt-10 flex-1">
             {timeline}
             {estimates}
           </div>
@@ -822,10 +824,10 @@ export default function Today() {
     <div className="mx-auto max-w-[560px]">
       <div className="px-5 pt-6">
         {header}
-        <div className="mt-5 flex flex-col gap-4">
+        <div className="mt-4 flex flex-col gap-4">
           {banners}
           {debrief && !meeting && <DebriefCard meeting={debrief} />}
-          {meeting ? <InMeetingCard meeting={meeting} view={view} clock={clock} /> : <NextCard view={view} clock={clock} guide={guide} miniMap={miniMap} />}
+          {meeting ? <InMeetingCard meeting={meeting} view={view} clock={clock} /> : next}
           <NotInPlan trip={trip} view={view} />
         </div>
         <div className="mt-8">
@@ -847,7 +849,7 @@ export default function Today() {
           </p>
         )}
       </div>
-      {actions && <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-surface px-5 py-3">{actions}</div>}
+      {actions && <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-surface px-5 py-2">{actions}</div>}
       {sheets}
     </div>
   )

@@ -10,7 +10,10 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-green text-on-green rounded-control px-4 [@media(hover:hover)]:hover:enabled:bg-green-ink',
-  secondary: 'border-2 border-ink text-ink rounded-control px-4 bg-transparent [@media(hover:hover)]:hover:enabled:bg-sunken',
+  // Quiet (calm-ui.md 2.2): a 1 px line on the surface, so the one green action per screen is the loud one. The line is
+  // the muted ink, as fields use, so the button's edge keeps 3:1 on the surface, the ground and sunken in both themes
+  // (WCAG 1.4.11); the lighter line-strong is only 1.7 to 2.1:1.
+  secondary: 'border border-muted bg-surface text-ink rounded-control px-4 [@media(hover:hover)]:hover:enabled:bg-sunken',
   tertiary: 'text-ink underline underline-offset-4 decoration-2 rounded-tag px-2 [@media(hover:hover)]:hover:enabled:bg-sunken',
   destructive: 'border-2 border-red text-red-ink rounded-control px-4 bg-transparent [@media(hover:hover)]:hover:enabled:bg-red-tint',
 }
