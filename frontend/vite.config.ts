@@ -121,5 +121,8 @@ export default defineConfig(({ mode }) => ({
     pool: 'threads',
     include: ['src/**/*.test.{ts,tsx}', 'rico/**/*.test.mjs'],
     setupFiles: ['src/test/setup.ts'],
+    // A screen's first test takes under a second alone, but past 5 s (the default) when all files run at once on a
+    // busy laptop. A hung test still fails, just later.
+    testTimeout: 20_000,
   },
 }))
