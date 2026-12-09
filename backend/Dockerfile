@@ -9,6 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     EXAMPLES_DIR=/srv/examples
 
 WORKDIR /srv/backend
+# Debian's security fixes that came out after the base image was published (the Security workflow's image scan
+# fails on any fixable high or critical one).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system app && useradd --system --gid app --home /srv app
 
 # Dependencies first, so code changes don't reinstall them.

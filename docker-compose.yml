@@ -215,7 +215,7 @@ services:
 
   nginx:
     restart: unless-stopped
-    image: nginx:1.27-alpine
+    image: nginx:1.30-alpine
     entrypoint: ["/bin/sh", "/start.sh"]
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro

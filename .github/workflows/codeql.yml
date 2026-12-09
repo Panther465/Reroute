@@ -1,0 +1,42 @@
+name: CodeQL
+
+# GitHub's code scanner reads the Python and TypeScript for security bugs (injection, unsafe redirects, secrets in
+# logs, and so on). Findings show in the repository's Security tab. It runs on every push to main, on every pull
+# request, and each Monday, when new checks may have been added. Rico stays locked here: his code isn't scanned.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 08:30 in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v5
+      # Third-party and security actions are pinned to a commit, so a tag that moves can't change what runs here.
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}

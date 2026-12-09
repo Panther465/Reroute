@@ -1,0 +1,6 @@
+# Trivy (the Security workflow's image scan) skips these. Each needs a reason; SECURITY.md lists them too.
+
+# pip 26.3 bundles pkg_resources from setuptools 70.3.0 and lists setuptools in its parts list
+# (pip/_vendor/bom.cdx.json). CVE-2025-47273 is in setuptools' package_index, which pip doesn't include.
+# Look again when pip updates its bundled copy.
+CVE-2025-47273

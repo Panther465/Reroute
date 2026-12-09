@@ -8,6 +8,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv/raasta
 
+# Debian's security fixes that came out after the base image was published (the Security workflow's image scan
+# fails on any fixable high or critical one).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system raasta && useradd --system --gid raasta --home /srv/raasta raasta
 
 # pip downloads with the classic key exchange: OpenSSL 3.5's larger post-quantum handshake fills a full-size packet,

@@ -1,6 +1,8 @@
 # Reroute:MANAGE YOUR TRAVEL
 
 [![CI](https://github.com/Panther465/Reroute/actions/workflows/ci.yml/badge.svg)](https://github.com/Panther465/Reroute/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Panther465/Reroute/actions/workflows/codeql.yml/badge.svg)](https://github.com/Panther465/Reroute/actions/workflows/codeql.yml)
+[![Security](https://github.com/Panther465/Reroute/actions/workflows/security.yml/badge.svg)](https://github.com/Panther465/Reroute/actions/workflows/security.yml)
 
 *Running late? We'll reroute your day.*
 
@@ -223,7 +225,7 @@ Rico is the owner's own character, and his code is the owner's too: his 3D model
 |---|---|---|
 | Reroute API and planner | 692 tests (the API flow tests need `TEST_DATABASE_URL` pointing at PostGIS) | `cd backend && pytest` |
 | Raasta | 115 tests | `cd raasta && pytest` |
-| Web app, and the Android app's own pieces | 460 tests | `cd frontend && pnpm test` |
+| Web app, and the Android app's own pieces | 535 tests | `cd frontend && pnpm test` |
 | The demo day, accounts and expenses over HTTP | 48 requests, 84 assertions | `npx newman run postman/reroute.postman_collection.json --insecure` |
 | End to end with axe | 74 tests, phone and desktop, with account emails read from Mailpit | `cd frontend && E2E_BASE_URL=https://localhost pnpm e2e` |
 | The Android app against the web app | 22 tests on an emulator or phone, with its console and Logcat; a 23rd with Firebase set up (`PUSH_E2E=1`): an alert reaching a frozen app as a push; and a 24th (`WAKE_E2E=1` and a debug build): recorded voices saying "hey Rico" wake him on screen and in the background, sound-alikes don't, and Reroute carries on if Rico's ear dies | `cd frontend && pnpm exec playwright test -c playwright.android.config.ts` |
@@ -234,6 +236,14 @@ CI runs all of them except the load test, which runs on demand, and the Android 
 `scripts/check.sh` runs what CI checks without the stack, side by side, in a few minutes: both APIs' lint, tests (against a throwaway PostGIS in Docker) and OpenAPI files, and the web app's type check and tests. `scripts/check.sh web` runs one part. It needs Docker, Python with each API's dev dependencies (each API's `.venv` if there is one) and pnpm.
 
 To test by hand, feature by feature (and with a real Google account), follow [docs/testing-guide.md](docs/testing-guide.md).
+
+## Security
+
+[SECURITY.md](SECURITY.md) says how to report a security problem privately, how accounts and data are protected (scrypt passwords, short-lived tokens with rotating refresh tokens, rate limits, HTTPS with a strict Content Security Policy), and what's checked automatically:
+
+- **CodeQL** reads the Python and TypeScript for security bugs on every push and pull request, and each Monday.
+- **The Security workflow** looks for known vulnerabilities in both APIs' Python packages (pip-audit), the web app's packages (pnpm audit) and the three Docker images, operating system included (Trivy).
+- **Dependabot** opens a pull request when a package, base image or GitHub Action has a newer version.
 
 ## Configuration
 

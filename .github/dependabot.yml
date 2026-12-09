@@ -1,0 +1,57 @@
+# Dependabot opens a pull request when a package, base image or action has a newer version. CI and the Security
+# workflow run on each one, so an update that breaks something shows up before it's merged. Minor and patch
+# updates come grouped (one pull request per folder each Monday); a major version comes on its own, since it may
+# need code changes. Security fixes come as soon as GitHub knows of them, whatever the schedule.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: [/backend, /raasta]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Kolkata
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm # pnpm's lockfile is read through the npm ecosystem
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Kolkata
+    groups:
+      web:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Capacitor's major versions change the Android project too: moved by hand, with the phone in hand.
+      - dependency-name: "@capacitor/*"
+        update-types: [version-update:semver-major]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: docker
+    directories: [/backend, /raasta, /frontend]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Kolkata
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Kolkata
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Kolkata
+    groups:
+      actions:
+        patterns: ["*"]

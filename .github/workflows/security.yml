@@ -1,0 +1,105 @@
+name: Security
+
+# Known vulnerabilities in what Reroute is built from: the Python packages of both APIs, the web app's packages, and
+# the three Docker images as they ship (their operating system packages included). It runs on every push to main,
+# on every pull request, and each Monday, since a package that was fine last week can have an advisory today.
+# What's accepted, and why, is in SECURITY.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "30 3 * * 1" # Mondays 09:00 in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python packages (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, raasta]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      # The packages the API runs on (pyproject.toml's dependencies), resolved as the Docker image installs them.
+      - run: pip-audit --progress-spinner off .
+
+  web:
+    name: Web packages
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # Reads the lockfile: every package, the build tools included. Advisories accepted in package.json
+      # (pnpm.auditConfig.ignoreGhsas) are explained in SECURITY.md.
+      - run: pnpm audit --audit-level moderate
+
+  images:
+    name: Docker image (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            context: .
+            dockerfile: backend/Dockerfile
+          - image: raasta
+            context: raasta
+            dockerfile: raasta/Dockerfile
+          - image: web
+            context: frontend
+            dockerfile: frontend/Dockerfile
+    steps:
+      - uses: actions/checkout@v5
+      # Built without RICO_KEY, as a fork would build it: the same packages, without his locked files.
+      - run: docker build --pull -t reroute-${{ matrix.image }}:scan -f ${{ matrix.dockerfile }} ${{ matrix.context }}
+      # Third-party and security actions are pinned to a commit, so a tag that moves can't change what runs here.
+      - name: Report to the Security tab
+        if: github.event_name != 'pull_request'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: reroute-${{ matrix.image }}:scan
+          format: sarif
+          output: trivy-${{ matrix.image }}.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+      - if: github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy-${{ matrix.image }}.sarif
+          category: trivy-${{ matrix.image }}
+      # High and critical problems that already have a fix fail the check: the fix is a rebuild or an upgrade.
+      - name: Fail on fixable high or critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: reroute-${{ matrix.image }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
