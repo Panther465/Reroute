@@ -45,6 +45,7 @@ export const router = createBrowserRouter([
               { path: 'summary', lazy: screen(() => import('@/screens/Summary')), handle: { pushed: true } },
               { path: 'why', lazy: screen(() => import('@/screens/WhyPlan')), handle: { pushed: true } },
               { path: 'moderator', lazy: screen(() => import('@/screens/Moderator')), handle: { pushed: true } },
+              { path: 'translate', lazy: screen(() => import('@/screens/Translate')), handle: { pushed: true } },
               { path: 'me', lazy: screen(() => import('@/screens/Me')) },
               { path: '*', Component: NotFound },
             ],

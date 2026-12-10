@@ -1065,6 +1065,7 @@ def test_the_user_says_which_features_are_on(client, monkeypatch):
         "voiceChat": False,
         "push": False,
         "email": False,
+        "translate": False,
     }
     monkeypatch.setattr(get_settings(), "ai_helper_enabled", True)
     monkeypatch.setattr(get_settings(), "tts_enabled", False)
@@ -1079,6 +1080,9 @@ def test_the_user_says_which_features_are_on(client, monkeypatch):
         "voiceChat": False,
         "push": False,
         "email": False,
+        "translate": False,
     }
     monkeypatch.setattr(get_settings(), "gemini_api_key", "test-key")
     assert client.get("/v1/me").json()["features"]["agent"] is True
+    # The translator needs the same two: the AI helper and a Gemini key.
+    assert client.get("/v1/me").json()["features"]["translate"] is True

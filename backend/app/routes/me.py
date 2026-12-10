@@ -17,6 +17,7 @@ from app.config import get_settings
 from app.deps import CurrentSession, CurrentUser, Db
 from app.errors import ApiError
 from app.models import PushDevice, User
+from app.routes.translate import translate_on
 from app.schemas import DeleteAccountIn, FeaturesOut, PasswordChangeIn, PostBody, ProfilePatch, PushDeviceIn, PushDeviceOut, TokenOut, UserOut
 from app.security import clear_cookies, hash_password, issue_access_token, sha256, verify_password
 from app.services import accounts, push
@@ -36,6 +37,7 @@ def user_out(user: User) -> UserOut:
         agent=agent,
         # Realtime voice needs Google itself: the scripted fake model has no voice.
         voice_chat=s.ai_helper_enabled and bool(s.gemini_api_key),
+        translate=translate_on(),
         push=push.offered(),
         email=s.email_on,
     )

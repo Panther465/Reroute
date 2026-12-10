@@ -5873,6 +5873,66 @@
           }
         }
       }
+    },
+    "/v1/translate/live": {
+      "post": {
+        "tags": [
+          "translate"
+        ],
+        "summary": "Live translation: a pass for one realtime voice session into one language (Gemini Live, AI helper)",
+        "description": "The model and the languages are locked into the pass, so the page can't use it for anything else; the\nGemini key stays here.",
+        "operationId": "live_v1_translate_live_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslateLiveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslateLiveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7954,6 +8014,11 @@
           "voiceChat": {
             "type": "boolean",
             "title": "Voicechat",
+            "default": false
+          },
+          "translate": {
+            "type": "boolean",
+            "title": "Translate",
             "default": false
           },
           "push": {
@@ -12298,6 +12363,89 @@
           "refId"
         ],
         "title": "TransitRefOut"
+      },
+      "TranslateLiveIn": {
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 4,
+            "pattern": "^[A-Za-z0-9._:-]+$",
+            "title": "Idempotencykey"
+          },
+          "pair": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Pair"
+          },
+          "into": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+            "title": "Into"
+          },
+          "resume": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9._:/-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume"
+          }
+        },
+        "type": "object",
+        "required": [
+          "idempotencyKey",
+          "pair",
+          "into"
+        ],
+        "title": "TranslateLiveIn",
+        "description": "One direction of a two-way conversation: speech in either language of `pair` is heard, and what isn't\nalready in `into` is spoken in `into`. The app asks for both directions."
+      },
+      "TranslateLiveOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "into": {
+            "type": "string",
+            "title": "Into"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expiresat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "url",
+          "model",
+          "into",
+          "expiresAt"
+        ],
+        "title": "TranslateLiveOut",
+        "description": "A pass for one realtime translation session. The app connects to `url` with `token` as access_token and\nsends a setup naming `model`; the languages are locked into the pass."
       },
       "TripEditOut": {
         "properties": {

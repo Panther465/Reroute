@@ -1373,6 +1373,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/translate/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live translation: a pass for one realtime voice session into one language (Gemini Live, AI helper)
+         * @description The model and the languages are locked into the pass, so the page can't use it for anything else; the
+         *     Gemini key stays here.
+         */
+        post: operations["live_v1_translate_live_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2044,6 +2065,11 @@ export interface components {
              * @default false
              */
             voiceChat: boolean;
+            /**
+             * Translate
+             * @default false
+             */
+            translate: boolean;
             /**
              * Push
              * @default false
@@ -3616,6 +3642,41 @@ export interface components {
             refId: string;
             /** Status */
             status?: ("verified" | "unverified" | "stale") | null;
+        };
+        /**
+         * TranslateLiveIn
+         * @description One direction of a two-way conversation: speech in either language of `pair` is heard, and what isn't
+         *     already in `into` is spoken in `into`. The app asks for both directions.
+         */
+        TranslateLiveIn: {
+            /** Idempotencykey */
+            idempotencyKey: string;
+            /** Pair */
+            pair: string[];
+            /** Into */
+            into: string;
+            /** Resume */
+            resume?: string | null;
+        };
+        /**
+         * TranslateLiveOut
+         * @description A pass for one realtime translation session. The app connects to `url` with `token` as access_token and
+         *     sends a setup naming `model`; the languages are locked into the pass.
+         */
+        TranslateLiveOut: {
+            /** Token */
+            token: string;
+            /** Url */
+            url: string;
+            /** Model */
+            model: string;
+            /** Into */
+            into: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
         };
         /** TripEditOut */
         TripEditOut: {
@@ -6983,6 +7044,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_v1_translate_live_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranslateLiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslateLiveOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -110,6 +110,12 @@ class Settings(BaseSettings):
     #: Set only to try another voice for him, or another pitch in semitones; left out, Rico's own.
     roo_live_voice: str = ""
     roo_live_pitch: float | None = Field(default=None, ge=-12, le=12)
+    #: Live translation (with the AI helper and a key): Google's speech-to-speech translation model, and how many
+    #: passes a traveller may ask for a minute and a day. A conversation takes two (one into each language), and
+    #: two more each time Google moves the connection on, about every ten minutes.
+    translate_live_model: str = "gemini-3.5-live-translate-preview"
+    translate_per_minute: int = 12
+    translate_per_day: int = 300
     #: Tests and browser tests only: a JSON file of scripted model answers in place of Gemini.
     roo_fake_llm: str = ""
     #: Rico as a local guide (the agent's city_guide and places_near): Wikivoyage's city guides through the

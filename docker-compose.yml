@@ -48,6 +48,8 @@ x-api-env: &api-env
   ROO_FAKE_LLM: ${ROO_FAKE_LLM:-}
   # Rico out loud (Gemini Live): the realtime model.
   ROO_LIVE_MODEL: ${ROO_LIVE_MODEL:-gemini-3.8-live}
+  # Live translation between two people (Gemini Live): the speech-to-speech translation model.
+  TRANSLATE_LIVE_MODEL: ${TRANSLATE_LIVE_MODEL:-gemini-3.5-live-translate-preview}
   # Rico's check-ins: typical traffic by city and hour ("usual"), or "off".
   TRAFFIC_SOURCE: ${TRAFFIC_SOURCE:-usual}
   # Rico as a local guide: Wikivoyage's city guides and OpenStreetMap's Overpass; set one empty to turn it off.

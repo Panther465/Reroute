@@ -17,7 +17,7 @@ function user(overrides: Partial<User> = {}): User {
     isDemo: false,
     emailVerified: true,
     hasPassword: true,
-    features: { bookings: true, aiHelper: false, voices: true, wallet: true, agent: false, voiceChat: false, push: false, email: true },
+    features: { bookings: true, aiHelper: false, voices: true, wallet: true, agent: false, voiceChat: false, translate: false, push: false, email: true },
     ...overrides,
   }
 }
