@@ -178,6 +178,23 @@ describe('a two-way conversation', () => {
     // No translation ever comes.
     await c.pass(TRANSLATE_MS + 200)
     expect(c.now().activity).toBe('listening')
+    expect(c.now().hearing).toBeNull()
+  })
+
+  it('knows whose language it hears, until their translation plays', async () => {
+    const c = await begin()
+    c.ready()
+    await c.hear(0.2, 2)
+    expect(c.now()).toMatchObject({ activity: 'listening', hearing: null })
+    // Hindi is written out by both sessions, and kept from the one that translates into English.
+    for (const s of [c.intoHi(), c.intoEn()]) s.say({ serverContent: { inputTranscription: { text: 'दो किलोमीटर।', languageCode: 'hi' } } })
+    await c.hear(0.2)
+    expect(c.now()).toMatchObject({ activity: 'listening', hearing: 'b' })
+    await c.hear(0.001, PAUSE_MS / 100 + 2)
+    expect(c.now()).toMatchObject({ activity: 'translating', hearing: 'b' })
+    c.intoEn().say(spoken(0.25, 0.5))
+    await c.hear(0.001)
+    expect(c.now()).toMatchObject({ activity: 'speaking', speaking: 'b', hearing: null })
   })
 
   it('goes back to listening once the translation has been spoken', async () => {

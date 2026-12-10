@@ -28,10 +28,12 @@ export interface Snapshot {
   talking: boolean
   /** Whose words are being spoken in translation. */
   speaking: Side | null
+  /** Whose language the words being said now, or waiting for their translation, were heard in. */
+  hearing: Side | null
   problem: Problem | null
 }
 
-export const IDLE: Snapshot = { activity: 'idle', connection: 'ok', talking: false, speaking: null, problem: null }
+export const IDLE: Snapshot = { activity: 'idle', connection: 'ok', talking: false, speaking: null, hearing: null, problem: null }
 
 export interface AudioIO extends Output {
   /** Opens the microphone; frames of about a tenth of a second follow. Rejects with the browser's error. */
@@ -101,7 +103,8 @@ export class Translator {
   private loudFrames = 0
   /** The last few frames while a translation plays, so a barge-in keeps its first syllables. */
   private recent: string[] = []
-  private wordsHeard = false
+  /** Whose language this turn's words were heard in, once some are: the orb shows it. */
+  private hearing: Side | null = null
   private translatingSince: number | null = null
   private wasAudible = false
   private micLevel = 0
@@ -186,7 +189,7 @@ export class Translator {
     // one for the speaker's language), so each is shown once; a language that's neither, from A's session.
     const from = sideOf(code, this.pair) ?? (via === 'a' ? 'a' : null)
     if (from !== via) return
-    this.wordsHeard = true
+    this.hearing = from
     // Words written out after the pause: the translation is on its way.
     if (!this.talking && this.translatingSince === null && !this.player.audible()) this.translatingSince = this.now()
     this.update(said(this.turnsNow, from, text, this.langs(from)))
@@ -233,7 +236,7 @@ export class Translator {
     this.translatingSince = null
     this.player.hold(true)
     this.update(settle(this.turnsNow))
-    this.wordsHeard = false
+    this.hearing = null
     for (const frame of this.recent.splice(0)) this.sendAll(frame)
     this.wasAudible = false
     this.refresh()
@@ -247,19 +250,19 @@ export class Translator {
     if (this.talking && now - this.lastVoice > PAUSE_MS) {
       this.talking = false
       this.player.hold(false)
-      if (this.wordsHeard) this.translatingSince = now
+      if (this.hearing) this.translatingSince = now
     }
     const audible = this.player.audible()
     if (audible) this.translatingSince = null
     if (this.wasAudible && !audible && !this.player.waiting()) {
       // A translation has been spoken: what's said next starts new turns.
       this.update(settle(this.turnsNow))
-      this.wordsHeard = false
+      this.hearing = null
     }
     this.wasAudible = audible
     if (this.translatingSince !== null && now - this.translatingSince > TRANSLATE_MS) {
       this.translatingSince = null
-      this.wordsHeard = false
+      this.hearing = null
       this.update(settle(this.turnsNow))
     }
     this.refresh()
@@ -306,6 +309,7 @@ export class Translator {
           : 'ok'
     const ready = this.links.a.ready || this.links.b.ready
     // Speaking while a translation plays; its last quarter second, while the room's echo dies away, is listening.
+    // Who was heard is news only until their translation plays: after it, the orb goes back to the pair.
     const speaking = this.player.speaking()
     const activity: Activity = this.failedWith
       ? 'error'
@@ -316,7 +320,7 @@ export class Translator {
           : this.translatingSince !== null
             ? 'translating'
             : 'listening'
-    this.snapshot = { activity, connection, talking: this.talking && !this.player.audible(), speaking, problem: this.failedWith }
+    this.snapshot = { activity, connection, talking: this.talking && !this.player.audible(), speaking, hearing: this.player.audible() ? null : this.hearing, problem: this.failedWith }
     this.emit()
   }
 

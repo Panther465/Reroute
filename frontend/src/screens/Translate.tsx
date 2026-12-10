@@ -206,8 +206,16 @@ export default function Translate() {
   const off = switchedOn === false
 
   const orb = (
-    <div className="mx-auto aspect-square w-[min(68vw,280px)] lg:w-[300px]">
-      <Orb activity={snap.activity} connection={snap.connection} level={() => translator.current?.level() ?? 0} className="mx-auto" />
+    <div className="mx-auto aspect-square w-[min(80vw,320px)] lg:w-[360px]">
+      <Orb
+        activity={snap.activity}
+        connection={snap.connection}
+        hearing={snap.hearing}
+        speaking={snap.speaking}
+        shown={pair}
+        sides={on ? talkingPair : pair}
+        level={() => translator.current?.level() ?? 0}
+      />
     </div>
   )
 
