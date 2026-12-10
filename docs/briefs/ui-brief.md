@@ -31,7 +31,7 @@ Tagline: *Running late? We'll reroute your day.*
 
 ## 4. Design concept: your day is a transit line
 
-Every trip is drawn like a metro line diagram. Stops are stations, legs are line segments coloured by how you travel, and the current moment is a yellow Now bar.
+Every trip is drawn like a metro line diagram. Stops are stations, legs are line segments coloured by how you travel, and the stop that matters now is raised in a yellow-edged block with a Now (or Next) pill.
 
 The visual language comes from classic railway timetables and metro maps, plus the colours of Indian street transport: auto-rickshaw green, canopy yellow and signal red.
 
@@ -217,7 +217,8 @@ On desktop, add 2 px to the display styles. Archivo display text uses -0.01em le
      - each leg shows its mode icons, a label ("Metro, then shared auto"), the duration and the fare
      - a Raasta leg adds a ShieldCheck "Verified" tag, or an "Unverified" tag
    - Tap a leg to open Leg detail; tap a stop to open a task sheet (edit or skip).
-   - A 2 px yellow Now bar crosses the timeline at the current time, with a "Now 10:55" pill.
+   - The stop that matters now is raised: a `--surface` block with a 2 px yellow edge and a soft shadow, its station 48 px (filled yellow when you're there, a yellow ring when you're on the way to it) and its title a size larger. Its first line, the Now line, has a "Now 10:55" pill, or "Next" with "Leave at 08:50" or "Arrive 09:50"; Rico stands at its end. Today scrolls to it when it opens (`today-timeline.md`).
+   - Done stops are quieter (muted title, grey station with a green tick); the leg being travelled says "On the way, arrive 09:50" and is grey only as far as you've come.
 5. **Bottom action bar on Today.** "Running late" (2 px red outline, red-ink text) and "Check in" (solid green), each 52 px tall, side by side, padded for the safe area.
 6. **Bottom sheet.**
    - Built on Radix Dialog for focus and screen readers, with Motion handling the spring and the drag, and a drag handle at the top.
@@ -349,8 +350,8 @@ Triggered when the traveller taps "Reroute my day" or "Update my times".
 | Moment | Motion |
 |---|---|
 | A new plan appears (once per plan) | The line draws downward (600 ms) and stations pop in (scale 0.6 to 1 with a fade, 40 ms apart). The map route draws at the same time |
-| Check in | The station ring fills (scale 0.8 to 1, 160 ms) and its check mark draws (200 ms). The row's text dims to `--ink-2`. A 10 ms vibration where supported. The Now bar glides to the next station (400 ms) |
-| Last 10 minutes before leaving | A soft pulse ring on the Now station (opacity 0.6 to 0, scale 1 to 1.8, 1.6 s loop), and the Next card's time turns yellow. It stops on check-in or departure |
+| Check in | The station ring fills (scale 0.8 to 1, 160 ms) and its check mark draws (200 ms). The row's text dims to `--ink-2`. A 10 ms vibration where supported. The yellow block glides to the next stop (400 ms) |
+| Last 10 minutes before leaving | A soft pulse ring on the next stop's station (opacity 0.6 to 0, scale 1 to 1.8, 1.6 s loop), and the Next card's time turns yellow. It stops on check-in or departure |
 | Sheets | A spring up; drag down to dismiss using velocity; the backdrop fades in 160 ms |
 | Choosing an option | The selection outline slides between cards (shared layout, 220 ms) |
 | Switching tabs | A 160 ms cross-fade; no sliding pages |

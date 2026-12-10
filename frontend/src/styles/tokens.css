@@ -27,6 +27,8 @@
   --scrim: rgba(16, 22, 31, 0.45);
   --shadow-sheet: 0 -8px 32px rgba(16, 22, 31, 0.18);
   --shadow-toast: 0 8px 24px rgba(16, 22, 31, 0.24);
+  /* The timeline's "you are here" block: raised a little off the ground, softer than a sheet or a toast. */
+  --shadow-raised: 0 4px 16px rgba(16, 22, 31, 0.12);
 
   --dur-instant: 90ms;
   --dur-quick: 160ms;
@@ -65,6 +67,7 @@
   --on-blue: #10161f;
   --on-ink: #10161f;
   --on-yellow: #1a2230;
+  --shadow-raised: 0 4px 20px rgba(0, 0, 0, 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -92,6 +95,7 @@
     --on-blue: #10161f;
     --on-ink: #10161f;
     --on-yellow: #1a2230;
+    --shadow-raised: 0 4px 20px rgba(0, 0, 0, 0.45);
   }
 }
 

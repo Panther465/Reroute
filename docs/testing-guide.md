@@ -147,12 +147,12 @@ Email goes to Mailpit locally: open http://localhost:8025 to read it and click i
 
 | Step | Account | What should happen |
 |---|---|---|
-| Look at the Next card and the timeline | Both | Leave-by time with a countdown, the mode chain, fare and arrival; the day as a transit line with a yellow Now line |
+| Look at the Next card and the timeline | Both | Leave-by time with a countdown, the mode chain, fare and arrival; the day as a transit line. Today opens scrolled to the stop that matters now, raised in a yellow-edged block with **Now 10:30** (or **Next** and when to leave or arrive) and Rico on it |
 | Click a leg (desktop) or tap it (phone) | Both | Desktop: the map and directions on the right. Phone: the leg detail screen with stands, directions and fare |
 | **I've left** | Both | Toast "On your way…"; the main button becomes **Mark done** |
 | **Mark done** | Both | The stop turns green with a tick, Rico celebrates, and a toast offers **Undo** for 5 seconds |
 | **Mark done** more than 10 minutes before a stop starts | Both | It asks first |
-| **Simulate → Next departure / +15 min** | D | The clock moves on; the Now line and countdown follow |
+| **Simulate → Next departure / +15 min** | D | The clock moves on; the yellow block and countdown follow |
 | **Simulate → Simulate the ride to the meeting** | D | A dot moves along the road on the map, then "You've arrived" |
 | Today's map after planning | Both | Each leg runs along real roads, and the metro along its line with a dot at each station. While the worker is still drawing, a leg is a straight dashed line with the note "Dashed: approximate route" |
 | **Turn by turn** on the leave card, then **Follow my location** (or Simulate the ride) | Both | The next instruction, large, with the distance to it. Every step is listed, and the current one is highlighted. The map follows you. **Speak turns** reads them out in the phone's voice. **Open in Google Maps** opens the same leg in Google Maps |

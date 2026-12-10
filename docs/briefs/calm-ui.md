@@ -79,7 +79,8 @@ Everything else steps back, the way a good railway timetable is calm: type and s
    or "Open till 16:00, 2 h 30 min, must do". Tags are kept for states only: Done, Late, Closes before you finish,
    Verified, Moved, Unverified, Rough estimate.
 4. **Now once.** The yellow Now bar and the yellow station mean "now"; the "You're here" tag goes (its words stay for
-   screen readers).
+   screen readers). Since then the Now bar became the first line of a raised "you are here" block, and Today scrolls
+   to it when it opens (`today-timeline.md`).
 5. **A leg in two lines.** Mode icons and the label ("Metro, then shared auto"), then "Leave 08:50, about 1 h, ₹70".
    The per-mode minutes, the map and "Book a cab" are one tap away in Leg detail; the next leg keeps "Map" and
    "Book a cab" as two small links on one line.
@@ -146,6 +147,7 @@ with every colour, 4.5:1 contrast).
   are built in `backend/app/services/expenses.py`, so the fix is a backend change.
 - On a phone, Today's Now line still sits just below the first screen at 08:30 with 130% text (the first stop is on
   it). Winning the last ~70 px means taking something out of the Next card; the owner approved Today as it is.
+  (Done since: Today scrolls to the stop that matters now when it opens, `today-timeline.md`.)
 - Rico can stand over content while a page scrolls under him (Expenses' Add, the Raasta form on a phone, a sheet's
   edge on a desktop). His walk is in his locked files (`components/roo/RicoPal.tsx`).
 - The Moderator screen was changed but not seen: the demo account is not a moderator.

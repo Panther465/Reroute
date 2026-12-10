@@ -29,6 +29,7 @@ import { distanceLabel, splitPath } from '@/lib/progress'
 import { useDocumentTitle, useIsDesktop, useOnline, useStatus, useTripClock, type Status } from '@/lib/hooks'
 import { T, useTl } from '@/lib/i18n'
 import { useOpenLate } from '@/lib/late'
+import { useScrollToNowOnce } from '@/lib/scrollToNow'
 import { useQueued } from '@/lib/offlineQueue'
 import { settingsName } from '@/lib/platform'
 import { lateFixed, lateMessage } from '@/lib/tellLate'
@@ -254,6 +255,9 @@ export default function Today() {
   const stopLoaded = useLoadedOnce(!!stop)
   const confirmLoaded = useLoadedOnce(confirmEarly)
   useDocumentTitle(trip ? `Today in ${trip.cityName}` : 'Today')
+  // When Today opens, the timeline comes to where the traveller is in the day: once per day on screen, and not once
+  // they've scrolled or tapped (lib/scrollToNow.ts). A saved day replaced by the server's gets another look.
+  const focusRef = useScrollToNowOnce(trip && view ? `${trip.tripId}:${trip.day}` : null, view)
 
   // The first-reveal draw runs once per plan.
   const [revealing, setRevealing] = useState(false)
@@ -748,6 +752,7 @@ export default function Today() {
       departedFrom={guide?.riding ? guide.leg.fromId : null}
       legExtra={legMap}
       taskExtra={trainExtra}
+      focusRef={focusRef}
     />
   )
   const estimates = <p className="mt-2 t-small text-muted">Times and fares are estimates.</p>
