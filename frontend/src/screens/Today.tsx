@@ -12,6 +12,7 @@ import { Timeline } from '@/components/timeline/Timeline'
 import { TodaySkeleton } from '@/components/TodaySkeleton'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/IconButton'
+import { TranslateLink } from '@/components/translate/TranslateLink'
 import { Banner, EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { TellThemSheet } from '@/components/TellThemSheet'
 import { ApiError } from '@/api/client'
@@ -99,6 +100,8 @@ export function TodayHeader({
           <IconButton label="Share live trip" onClick={onShare}>
             <Share2 size={24} strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
+          {/* The translator: on a laptop it's in the top bar. */}
+          <TranslateLink className="text-ink lg:hidden" />
         </div>
       </div>
       {onTrips ? (

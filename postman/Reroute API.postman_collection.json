@@ -2838,6 +2838,77 @@
 					]
 				},
 				{
+					"name": "Translator",
+					"item": [
+						{
+							"name": "Translator pass, into Hindi",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/v1/translate/live",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"v1",
+										"translate",
+										"live"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"idempotencyKey\": \"{{$guid}}\",\n    \"pair\": [\n        \"en\",\n        \"hi\"\n    ],\n    \"into\": \"hi\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Translator pass, into English",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/v1/translate/live",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"v1",
+										"translate",
+										"live"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"idempotencyKey\": \"{{$guid}}\",\n    \"pair\": [\n        \"en\",\n        \"hi\"\n    ],\n    \"into\": \"en\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
 					"name": "Sharing",
 					"item": [
 						{

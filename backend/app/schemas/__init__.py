@@ -59,6 +59,8 @@ class FeaturesOut(Api):
     agent: bool = False
     #: Talking with Rico out loud, in real time (Gemini Live: the AI helper with a Gemini key).
     voice_chat: bool = False
+    #: Live translation between two people talking (Gemini Live: the AI helper with a Gemini key).
+    translate: bool = False
     #: Alerts as push notifications to the Android app, which arrive after it's closed (FCM_CREDENTIALS_FILE).
     push: bool = False
     #: This server sends email (SMTP_HOST): confirming an address and resetting a password by email.
@@ -1410,3 +1412,39 @@ class DemoClockIn(PostBody):
         if self.now.tzinfo is None:
             raise ValueError("now needs a UTC offset")
         return self
+
+
+# ---------- live translation ----------
+
+#: A language Google's translation model speaks, as a BCP-47 code ("hi", "en", "pt-BR", "zh-Hans").
+LanguageCode = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$")]
+
+
+class TranslateLiveIn(PostBody):
+    """One direction of a two-way conversation: speech in either language of `pair` is heard, and what isn't
+    already in `into` is spoken in `into`. The app asks for both directions."""
+
+    pair: Annotated[list[LanguageCode], Field(min_length=2, max_length=2)]
+    into: LanguageCode
+    #: Google's resumption handle from the session this one replaces (its connection was moved on, or dropped), so
+    #: the conversation carries on where it was.
+    resume: Annotated[str, StringConstraints(min_length=1, max_length=512, pattern=r"^[A-Za-z0-9._:/-]+$")] | None = None
+
+    @model_validator(mode="after")
+    def _languages(self) -> TranslateLiveIn:
+        if self.pair[0] == self.pair[1]:
+            raise ValueError("The two languages must differ")
+        if self.into not in self.pair:
+            raise ValueError("into must be one of the pair")
+        return self
+
+
+class TranslateLiveOut(Api):
+    """A pass for one realtime translation session. The app connects to `url` with `token` as access_token and
+    sends a setup naming `model`; the languages are locked into the pass."""
+
+    token: str
+    url: str
+    model: str
+    into: str
+    expires_at: datetime

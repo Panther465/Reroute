@@ -6,6 +6,7 @@ import { Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useMatches }
 import { AutoRickshaw, RouteMark } from '@/components/icons'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { TodaySkeleton } from '@/components/TodaySkeleton'
+import { TranslateLink } from '@/components/translate/TranslateLink'
 import { Toaster } from '@/components/ui/Toaster'
 import { useCurrentTripId, useMe, useTrip } from '@/api/queries'
 import { flushQueue } from '@/lib/actions'
@@ -22,7 +23,7 @@ import { T } from '@/lib/i18n'
 import { getState, setState, useAnnouncement, useStore } from '@/lib/store'
 import { LateContext } from '@/lib/late'
 import { connectAllOnce } from '@/lib/partners'
-import { hasRico, MeetingDebrief, RicoPal, RicoVoice, Roo, RooAvatar, RooChat } from '@/lib/rico'
+import { hasRico, MeetingDebrief, RicoHandover, RicoPal, RicoVoice, Roo, RooAvatar, RooChat } from '@/lib/rico'
 import { localMinutes } from '@/lib/timeline'
 
 // Loaded the first time they're needed, so the shell stays small (Rico's pieces too: lib/rico.tsx).
@@ -147,6 +148,7 @@ function TopBar({ demo }: { demo?: ReactNode }) {
         </nav>
         {demo}
         <div className={`flex items-center gap-2 ${demo ? '' : 'ml-auto'}`}>
+          <TranslateLink className="text-ink-2" />
           <ThemeToggle />
           {hasRico && <AskRoo />}
         </div>
@@ -208,6 +210,7 @@ export default function AppShell() {
   }, [chatOpen])
   // Rico full screen, talking out loud: loaded the first time he's called.
   const voiceOpen = useStore((s) => s.ricoVoice)
+  const handover = useStore((s) => s.ricoHandover)
   const [voiceLoaded, setVoiceLoaded] = useState(false)
   const meLoaded = !!me.data
   const voiceChat = me.data?.features?.voiceChat === true
@@ -343,10 +346,13 @@ export default function AppShell() {
               </Suspense>
             )}
             {/* Rico rides Today's Now line; on the other screens he's out and about along the bottom (and on Today too
-                when he comes to say something). */}
-            <Suspense fallback={null}>
-              <RicoPal onToday={location.pathname === '/'} bottom={desktop ? '16px' : pushed ? 'calc(12px + env(safe-area-inset-bottom))' : 'calc(72px + env(safe-area-inset-bottom))'} />
-            </Suspense>
+                when he comes to say something). The translator is two people talking: he stays out of it, off its
+                Start button and away from its microphone. */}
+            {location.pathname !== '/translate' && (
+              <Suspense fallback={null}>
+                <RicoPal onToday={location.pathname === '/'} bottom={desktop ? '16px' : pushed ? 'calc(12px + env(safe-area-inset-bottom))' : 'calc(72px + env(safe-area-inset-bottom))'} />
+              </Suspense>
+            )}
             {location.pathname === '/' && (
               <Suspense fallback={null}>
                 <Roo trip={trip.data ?? undefined} clock={clock ?? null} />
@@ -376,6 +382,11 @@ export default function AppShell() {
                   open={!!debriefOpen}
                   onOpenChange={(open: boolean) => !open && setState({ debriefOpen: null })}
                 />
+              </Suspense>
+            )}
+            {handover !== null && (
+              <Suspense fallback={null}>
+                <RicoHandover key={handover} />
               </Suspense>
             )}
             <Toaster tripId={current.tripId} />

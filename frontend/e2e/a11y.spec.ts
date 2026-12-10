@@ -65,7 +65,7 @@ for (const scheme of ['light', 'dark'] as const) {
     })
 
     test('main screens', async ({ page }, info) => {
-      // Ten screens, each settled and checked: a cold first run needs more than the default minute.
+      // Eleven screens, each settled and checked: a cold first run needs more than the default minute.
       test.setTimeout(150_000)
       await signInAsDemo(page)
       await planTheDay(page)
@@ -79,6 +79,7 @@ for (const scheme of ['light', 'dark'] as const) {
         ['/summary', /in Bengaluru|Day summary/],
         ['/leg/2', /to/],
         ['/why', 'Why this plan'],
+        ['/translate', 'Translator'],
         ['/welcome', 'Meet Rico, your travel companion'],
       ] as const) {
         // Without Rico, /welcome goes straight to the trip form on Plan, which is checked above.
