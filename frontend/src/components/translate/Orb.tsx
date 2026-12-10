@@ -74,16 +74,16 @@ const ENERGY: Record<OrbMood, number> = { idle: 0.55, starting: 0.65, listening:
 
 /** How fast the light inside flows: an easy drift at rest, livelier with a voice, never a rush. */
 export function flowOf(mood: OrbMood, lift: number): number {
-  const calm: Record<OrbMood, number> = { idle: 0.04, starting: 0.08, listening: 0.06, translating: 0.09, speaking: 0.07, waiting: 0.03, error: 0.015 }
-  return calm[mood] + (mood === 'listening' || mood === 'speaking' ? 0.16 * Math.max(0, Math.min(1, lift)) : 0)
+  const calm: Record<OrbMood, number> = { idle: 0.1, starting: 0.16, listening: 0.12, translating: 0.16, speaking: 0.13, waiting: 0.06, error: 0.03 }
+  return calm[mood] + (mood === 'listening' || mood === 'speaking' ? 0.22 * Math.max(0, Math.min(1, lift)) : 0)
 }
 
 /** How fast the sphere turns (radians a second): slowly always, steadily while it translates. */
 export function turnOf(mood: OrbMood): number {
   if (mood === 'translating') return 0.45
   if (mood === 'starting') return 0.25
-  if (mood === 'waiting' || mood === 'error') return 0.02
-  return 0.06
+  if (mood === 'waiting' || mood === 'error') return 0.03
+  return 0.1
 }
 
 /** `from` settling towards `to`, as a thing with weight does: by the same amount in the same time at any frame rate
@@ -220,7 +220,7 @@ function Sphere({ mood, hue, level }: { mood: OrbMood; hue: Hue; level: () => nu
         <div
           aria-hidden="true"
           data-flat=""
-          className="absolute left-[17%] top-[13%] size-[66%] rounded-full"
+          className="absolute left-[18%] top-[14%] size-[64%] rounded-full"
           style={{
             background: `radial-gradient(circle at 34% 28%, rgba(255,255,255,0.4), transparent 20%), radial-gradient(circle at 50% 80%, ${rgba(c.glow, 0.5)}, transparent 55%), radial-gradient(circle, ${rgba(c.deep)} 0%, ${rgba(c.body)} 80%, ${rgba(c.glow)} 100%)`,
             boxShadow: `0 0 2.5rem ${rgba(c.glow, 0.4)}`,

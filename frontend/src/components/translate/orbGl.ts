@@ -74,18 +74,20 @@ float fbm(vec3 p) {
 void main() {
   float s = min(size.x, size.y);
   // -1 … 1 across the square, y up; the sphere sits a little high, over its light on the ground.
-  vec2 uv = (gl_FragCoord.xy - 0.5 * size) / (0.5 * s);
-  uv.y -= 0.08;
+  vec2 square = (gl_FragCoord.xy - 0.5 * size) / (0.5 * s);
+  vec2 uv = square - vec2(0.0, 0.08);
   float pixel = 2.0 / s;
-  float R = 0.66 * (1.0 + 0.012 * breath + 0.022 * lift);
+  float R = 0.64 * (1.0 + 0.012 * breath + 0.022 * lift);
   float r = length(uv);
 
-  // The glow round it, and its light on the ground: brighter with the sound, softer on a light page.
+  // A close, soft glow round the glass and its light on the ground: brighter with the sound, softer on a light page.
+  // Both fade to nothing well inside the square, so its edges never show.
   float soft = mix(0.62, 1.0, dark);
+  float within = 1.0 - smoothstep(0.76, 0.97, length(square));
   float outside = max(r - R, 0.0);
-  float halo = (exp(-outside * 7.0) * (0.2 + 0.32 * lift) + exp(-outside * 34.0) * 0.32) * energy * soft;
-  vec2 ground = vec2(uv.x / (R * 0.85), (uv.y + R * 1.2) / (R * 0.1));
-  float pool = exp(-dot(ground, ground) * 1.4) * (0.32 + 0.3 * lift) * energy * soft;
+  float halo = (exp(-outside * 15.0) * (0.16 + 0.24 * lift) + exp(-outside * 48.0) * 0.3) * energy * soft * within;
+  vec2 ground = vec2(uv.x / (R * 0.7), (uv.y + R * 1.17) / (R * 0.075));
+  float pool = exp(-dot(ground, ground) * 1.5) * (0.24 + 0.22 * lift) * energy * soft * within;
   float a = clamp(halo + pool, 0.0, 1.0);
   vec3 colour = glow * a;
 
@@ -97,22 +99,24 @@ void main() {
     // Turned about its upright axis.
     float c = cos(turn);
     float si = sin(turn);
-    vec3 p = vec3(c * n.x + si * n.z, n.y, -si * n.x + c * n.z) * 0.95;
+    vec3 p = vec3(c * n.x + si * n.z, n.y, -si * n.x + c * n.z) * 1.0;
 
-    // Light folded over itself: one slow flow of noise bends another. The sound never bends it further (that would
-    // reshape it with every syllable): it only brightens it and quickens its drift.
-    vec2 bend = vec2(fbm(p + vec3(0.0, 0.0, flow)), fbm(p + vec3(5.2, 1.3, -0.7 * flow)));
-    float f = fbm(p * 1.15 + vec3(bend * 1.3, 0.5 * flow));
+    // Ink in water: a slow flow of noise bends a second, which bends a third, each drifting its own way. The sound
+    // never bends it further (that would reshape it with every syllable): it only brightens it and quickens its drift.
+    vec2 w1 = vec2(fbm(p + vec3(0.0, 0.0, flow)), fbm(p + vec3(5.2, 1.3, 0.8 * flow)));
+    vec2 w2 = vec2(fbm(p + vec3(1.7 * w1, 0.0) + vec3(1.7, 9.2, -0.6 * flow)), fbm(p + vec3(1.7 * w1, 0.0) + vec3(8.3, 2.8, 0.5 * flow)));
+    float f = fbm(p + vec3(1.8 * w2, 0.35 * flow));
 
-    vec3 inner = mix(deep, body, smoothstep(0.24, 0.62, f));
-    // Soft bands where the flow gathers, and a faint bright seam along them.
-    float band = smoothstep(0.42, 0.66, f);
-    float thread = exp(-pow((f - 0.52) * 11.0, 2.0));
-    inner += glow * band * (0.28 + 0.4 * lift) * energy;
-    inner += line * thread * (0.1 + 0.28 * lift) * energy;
+    // Two tones of the colour, where the ink is thin and where it gathers, and a glow where its streams meet.
+    vec3 inner = mix(deep, body, smoothstep(0.16, 0.58, f));
+    inner = mix(inner, mix(body, glow, 0.6), smoothstep(0.4, 0.72, w2.x) * 0.45);
+    float band = smoothstep(0.4, 0.64, f);
+    float seam = exp(-pow((f - 0.5) * 8.0, 2.0)) * smoothstep(0.3, 0.65, w1.y);
+    inner += glow * band * (0.3 + 0.4 * lift) * energy;
+    inner += line * seam * (0.12 + 0.24 * lift) * energy;
 
     // Light gathered low inside, as in a lit glass, and a soft light at its heart that rises with the sound.
-    inner += glow * (1.0 - smoothstep(-1.0, 0.05, q.y)) * 0.28 * energy;
+    inner += glow * (1.0 - smoothstep(-1.0, 0.05, q.y)) * 0.26 * energy;
     inner += glow * (1.0 - smoothstep(0.0, 0.7, length(q))) * 0.14 * lift * energy;
 
     // Its edge: brighter towards the rim, a fine bright rim line, and a faint second rim inside.
