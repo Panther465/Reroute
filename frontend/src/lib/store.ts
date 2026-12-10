@@ -2,6 +2,7 @@
 // cache; this store only holds preferences and transient UI: toasts, the reroute choreography, banners.
 import { useSyncExternalStore } from 'react'
 import type { Meeting } from './meeting'
+import type { Pair } from './translate/languages'
 import { diffDays, type ChangeSet, type DayView } from './timeline'
 
 export type Theme = 'system' | 'light' | 'dark'
@@ -69,6 +70,9 @@ export interface UiState {
   ricoVoiceMini: boolean
   /** Rico handing over the translator (components/roo/RicoHandover.tsx): when it began, or null. */
   ricoHandover: number | null
+  /** Languages asked for from outside the translator (Rico, told "from Hindi to Bengali"): it takes them, open or
+   *  as it opens, and clears this. */
+  translatorAsk: { pair: Pair; at: number } | null
   /** This page is Rico's bar over other apps (Android, "Hey Rico" with Reroute not on screen): only he shows. */
   ricoBar: boolean
   /** Rico out and about along the bottom of the screens (components/roo/RicoPal.tsx). */
@@ -136,6 +140,7 @@ function defaults(): UiState {
     ricoVoice: null,
     ricoVoiceMini: false,
     ricoHandover: null,
+    translatorAsk: null,
     ricoBar: false,
     ricoRoams: true,
     ricoGuide: false,

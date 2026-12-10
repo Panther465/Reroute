@@ -6,6 +6,7 @@ import { Orb } from '@/components/translate/Orb'
 import { Button } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/IconButton'
 import { useDocumentTitle } from '@/lib/hooks'
+import { setState, useStore } from '@/lib/store'
 import { IDLE, PROBLEMS, stateLine, type Snapshot, type Translator } from '@/lib/translate/conversation'
 import { choose, language, LANGUAGES, loadPair, savePair, swap, type Pair, type Side } from '@/lib/translate/languages'
 import { NO_TURNS, tidy, type Turn, type Turns } from '@/lib/translate/turns'
@@ -166,6 +167,17 @@ export default function Translate() {
     const same = (p: Pair) => [p.a, p.b].sort().join()
     if (running(snap) && same(next) !== same(talkingPair)) begin(next)
   }
+
+  // Languages asked for from outside (Rico, told "from Hindi to Bengali"): taken as a pick in the pickers would be,
+  // a conversation under way starting again in them.
+  const asked = useStore((s) => s.translatorAsk)
+  const changeNow = useRef(change)
+  changeNow.current = change
+  useEffect(() => {
+    if (!asked) return
+    changeNow.current(asked.pair)
+    setState({ translatorAsk: null })
+  }, [asked])
 
   useEffect(() => {
     const online = () => translator.current?.online()

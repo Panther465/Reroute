@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 import pytest
@@ -92,6 +94,16 @@ def test_every_language_the_app_offers_is_one_google_speaks():
     foreign = {"ar", "zh-Hans", "fr", "de", "ja", "ko", "ru", "es", "pt-BR", "it", "th", "id"}
     offered = indian | foreign
     assert offered <= live_translate.LANGUAGES
+    assert set(live_translate.OFFERED) == offered
+    assert live_translate.OFFERED_NAMES.startswith("English, Hindi, Bengali, ") and live_translate.OFFERED_NAMES.endswith(", Spanish and Thai")
+
+
+def test_the_server_names_the_languages_as_the_app_does():
+    app = Path(__file__).resolve().parents[3] / "frontend" / "src" / "lib" / "translate" / "languages.ts"
+    if not app.exists():
+        pytest.skip("the app isn't beside the server here")
+    listed = dict(re.findall(r"\{ code: '([^']+)', name: '([^']+)'", app.read_text(encoding="utf-8")))
+    assert list(listed.items()) == list(live_translate.OFFERED.items())
 
 
 # ---------- the route ----------

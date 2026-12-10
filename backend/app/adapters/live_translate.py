@@ -44,6 +44,17 @@ LANGUAGES = frozenset(
 )  # fmt: skip
 
 
+#: The languages the app offers, by English name, in its order (frontend/src/lib/translate/languages.ts; a test keeps
+#: the two the same): what Rico names when asked for one it doesn't offer.
+OFFERED = {
+    "en": "English", "hi": "Hindi", "bn": "Bengali", "ta": "Tamil", "te": "Telugu", "kn": "Kannada", "ml": "Malayalam",
+    "mr": "Marathi", "gu": "Gujarati", "pa": "Punjabi", "ur": "Urdu", "ne": "Nepali", "ar": "Arabic", "zh-Hans": "Chinese",
+    "fr": "French", "de": "German", "id": "Indonesian", "it": "Italian", "ja": "Japanese", "ko": "Korean",
+    "pt-BR": "Portuguese", "ru": "Russian", "es": "Spanish", "th": "Thai",
+}  # fmt: skip
+OFFERED_NAMES = ", ".join(list(OFFERED.values())[:-1]) + " and " + list(OFFERED.values())[-1]
+
+
 @dataclass(frozen=True)
 class TranslatePass:
     token: str
