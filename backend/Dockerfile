@@ -1,6 +1,6 @@
 # Reroute API, worker and scheduler share this image; the command decides the role.
 # Build from the repository root: docker build -f backend/Dockerfile .
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
