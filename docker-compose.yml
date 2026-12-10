@@ -251,7 +251,7 @@ services:
 
   osrm-prep:
     profiles: [routing]
-    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    image: ghcr.io/project-osrm/osrm-backend:v26.4.0
     volumes: [osrm:/data, ./infra/osrm:/scripts:ro]
     entrypoint: ["/bin/sh", "/scripts/prepare.sh"]
     depends_on:
@@ -260,7 +260,7 @@ services:
   osrm-car:
     restart: unless-stopped
     profiles: [routing]
-    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    image: ghcr.io/project-osrm/osrm-backend:v26.4.0
     command: ["osrm-routed", "--algorithm", "mld", "/data/car/region.osrm"]
     volumes: [osrm:/data]
     depends_on:
@@ -269,7 +269,7 @@ services:
   osrm-foot:
     restart: unless-stopped
     profiles: [routing]
-    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    image: ghcr.io/project-osrm/osrm-backend:v26.4.0
     command: ["osrm-routed", "--algorithm", "mld", "/data/foot/region.osrm"]
     volumes: [osrm:/data]
     depends_on:
