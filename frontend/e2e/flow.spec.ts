@@ -93,7 +93,8 @@ test('ride a leg: the live dot follows the road, and Rico says when you arrive',
   await openSimulate(page)
   await page.getByRole('button', { name: 'Simulate the ride to the meeting' }).click()
   // Live distance and time to go on the Next card, then the arrival alert.
-  await expect(page.getByRole('main').getByText(/to go, about/).first()).toBeVisible({ timeout: 15_000 })
+  // No-break spaces keep "1.2 km to go" and "about 6 min" whole; \s matches them.
+  await expect(page.getByRole('main').getByText(/to\sgo,\sabout/).first()).toBeVisible({ timeout: 15_000 })
   const toasts = page.getByRole('region', { name: /Notifications/ })
   await expect(toasts.getByRole('listitem').filter({ hasText: 'You’ve arrived at the meeting' }).or(toasts.getByRole('listitem').filter({ hasText: "You've arrived at the meeting" }))).toBeVisible({
     timeout: 70_000,

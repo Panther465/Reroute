@@ -129,6 +129,6 @@ test('changing a trip’s dates and where you stay', async ({ page }, info) => {
   await sheet.getByLabel('Last day').fill('2030-01-17')
   await sheet.getByRole('button', { name: 'Save the trip' }).click()
   await expect(page.getByRole('region', { name: /Notifications/ }).getByText('Trip updated.')).toBeVisible()
-  // The trip now runs three days.
-  await expect(page.getByRole('main').locator('dd').filter({ hasText: / to / })).toBeVisible()
+  // The trip now runs three days. Plan keeps the dates on one line with no-break spaces, which \s matches.
+  await expect(page.getByRole('main').getByText(/15\sto\s17\sJanuary/)).toBeVisible()
 })
