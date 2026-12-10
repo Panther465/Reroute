@@ -135,8 +135,10 @@ function Sphere({ mood, hue, level }: { mood: OrbMood; hue: Hue; level: () => nu
     let sized = 0
 
     const fit = () => {
-      const box = el.parentElement?.getBoundingClientRect()
-      const css = Math.max(64, Math.round(Math.min(box?.width ?? 240, box?.height ?? 240)))
+      // Its box's own size, not as shown: scaled by a transform (Rico carrying it in), it's drawn whole and the
+      // transform shrinks it, once, rather than drawn small and shrunk again.
+      const box = el.parentElement
+      const css = Math.max(64, Math.round(Math.min(box?.offsetWidth || 240, box?.offsetHeight || 240)))
       const px = Math.round(css * Math.min(2, window.devicePixelRatio || 1))
       if (px === sized) return
       sized = px

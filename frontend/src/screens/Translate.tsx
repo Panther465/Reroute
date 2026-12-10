@@ -206,7 +206,8 @@ export default function Translate() {
   const off = switchedOn === false
 
   const orb = (
-    <div className="mx-auto aspect-square w-[min(80vw,320px)] lg:w-[360px]">
+    // Where Rico sets the orb down when he brings the translator in (RicoHandover).
+    <div data-orb-home="" className="mx-auto aspect-square w-[min(80vw,320px)] lg:w-[360px]">
       <Orb
         activity={snap.activity}
         connection={snap.connection}

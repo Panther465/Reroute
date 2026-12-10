@@ -67,6 +67,8 @@ export interface UiState {
   ricoVoice: RicoVoiceRequest | null
   /** Rico talking, shrunk to his bar along the bottom while he shows something on the screen. */
   ricoVoiceMini: boolean
+  /** Rico handing over the translator (components/roo/RicoHandover.tsx): when it began, or null. */
+  ricoHandover: number | null
   /** This page is Rico's bar over other apps (Android, "Hey Rico" with Reroute not on screen): only he shows. */
   ricoBar: boolean
   /** Rico out and about along the bottom of the screens (components/roo/RicoPal.tsx). */
@@ -133,6 +135,7 @@ function defaults(): UiState {
     pushReady: false,
     ricoVoice: null,
     ricoVoiceMini: false,
+    ricoHandover: null,
     ricoBar: false,
     ricoRoams: true,
     ricoGuide: false,

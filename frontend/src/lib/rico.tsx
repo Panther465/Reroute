@@ -16,6 +16,7 @@ const later = import.meta.glob<Record<string, unknown>>([
   '../components/roo/RooChat.tsx',
   '../components/roo/RicoVoice.tsx',
   '../components/roo/RicoPal.tsx',
+  '../components/roo/RicoHandover.tsx',
   '../components/roo/MeetingDebrief.tsx',
   '../screens/Welcome.tsx',
   './roo/sounds.ts',
@@ -42,6 +43,8 @@ export const Roo = shown('../components/Roo.tsx', 'Roo')
 export const RooChat = shown('../components/roo/RooChat.tsx', 'RooChat')
 export const RicoVoice = shown('../components/roo/RicoVoice.tsx', 'RicoVoice')
 export const RicoPal = shown('../components/roo/RicoPal.tsx', 'RicoPal')
+/** Rico bringing the translator in when he's asked to translate. */
+export const RicoHandover = shown('../components/roo/RicoHandover.tsx', 'RicoHandover')
 /** Telling Rico how a meeting went; without him, notes kept by hand (components/MeetingNotesSheet.tsx). */
 export const MeetingDebrief = later['../components/roo/MeetingDebrief.tsx']
   ? shown('../components/roo/MeetingDebrief.tsx', 'MeetingDebrief')

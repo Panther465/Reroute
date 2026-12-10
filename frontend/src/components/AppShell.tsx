@@ -23,7 +23,7 @@ import { T } from '@/lib/i18n'
 import { getState, setState, useAnnouncement, useStore } from '@/lib/store'
 import { LateContext } from '@/lib/late'
 import { connectAllOnce } from '@/lib/partners'
-import { hasRico, MeetingDebrief, RicoPal, RicoVoice, Roo, RooAvatar, RooChat } from '@/lib/rico'
+import { hasRico, MeetingDebrief, RicoHandover, RicoPal, RicoVoice, Roo, RooAvatar, RooChat } from '@/lib/rico'
 import { localMinutes } from '@/lib/timeline'
 
 // Loaded the first time they're needed, so the shell stays small (Rico's pieces too: lib/rico.tsx).
@@ -210,6 +210,7 @@ export default function AppShell() {
   }, [chatOpen])
   // Rico full screen, talking out loud: loaded the first time he's called.
   const voiceOpen = useStore((s) => s.ricoVoice)
+  const handover = useStore((s) => s.ricoHandover)
   const [voiceLoaded, setVoiceLoaded] = useState(false)
   const meLoaded = !!me.data
   const voiceChat = me.data?.features?.voiceChat === true
@@ -381,6 +382,11 @@ export default function AppShell() {
                   open={!!debriefOpen}
                   onOpenChange={(open: boolean) => !open && setState({ debriefOpen: null })}
                 />
+              </Suspense>
+            )}
+            {handover !== null && (
+              <Suspense fallback={null}>
+                <RicoHandover key={handover} />
               </Suspense>
             )}
             <Toaster tripId={current.tripId} />
