@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { hueOf, loudnessToLift, moodOf, Orb, orbWords, soundingSide } from './Orb'
+import { ease, flowOf, hueOf, loudnessToLift, moodOf, Orb, orbWords, soundingSide, turnOf } from './Orb'
 
 const EN_HI = { a: 'en', b: 'hi' }
 const native = (w: ReturnType<typeof orbWords>) => {
@@ -59,6 +59,27 @@ describe('the orb', () => {
     expect(loudnessToLift(0.2)).toBe(1)
   })
 
+  it('settles the same way at any frame rate, so it moves alike on every screen', () => {
+    // Half a second at 60 frames a second, and at 120.
+    let at60 = 0
+    let at120 = 0
+    for (let i = 0; i < 30; i++) at60 = ease(at60, 1, 1 / 60, 0.45)
+    for (let i = 0; i < 60; i++) at120 = ease(at120, 1, 1 / 120, 0.45)
+    expect(at60).toBeCloseTo(at120, 10)
+    expect(at60).toBeCloseTo(1 - Math.exp(-0.5 / 0.45), 10)
+    // Never overshoots, and a frame of no time moves nothing.
+    expect(ease(0.2, 1, 10, 0.1)).toBeLessThanOrEqual(1)
+    expect(ease(0.2, 1, 0, 0.1)).toBe(0.2)
+  })
+
+  it('drifts at rest, flows livelier with a voice, and turns while it translates', () => {
+    expect(flowOf('idle', 1)).toBe(flowOf('idle', 0))
+    expect(flowOf('listening', 1)).toBeGreaterThan(flowOf('listening', 0))
+    expect(flowOf('speaking', 1)).toBeLessThan(0.5)
+    expect(flowOf('error', 0)).toBeLessThan(flowOf('idle', 0))
+    expect(turnOf('translating')).toBeGreaterThan(turnOf('listening'))
+  })
+
   it('is a picture only: hidden from screen readers, with its mood and colour on it', () => {
     const { container } = render(<Orb activity="speaking" connection="ok" hearing={null} speaking="a" shown={EN_HI} sides={EN_HI} level={() => 0} />)
     const canvas = container.querySelector('canvas')!
@@ -67,5 +88,7 @@ describe('the orb', () => {
     expect(canvas.dataset.hue).toBe('blue')
     const words = container.querySelector('[aria-hidden="true"].pointer-events-none')!
     expect(words.textContent).toBe('हिन्दी')
+    // No graphics card here (jsdom): a still sphere stands in.
+    expect(container.querySelector('[data-flat]')).not.toBeNull()
   })
 })

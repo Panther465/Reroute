@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IDLE, micProblem, PAUSE_MS, PROBLEMS, stateLine, TRANSLATE_MS, Translator, type Snapshot } from './conversation'
+import { IDLE, micProblem, PAUSE_MS, PROBLEMS, SILENT_MIC_MS, stateLine, TRANSLATE_MS, Translator, type Snapshot } from './conversation'
 import { FakeAudio, fakeNetwork, spoken } from './fakes.test-utils'
 import { base64ToBytes } from './pcm'
 import { tidy, type Turns } from './turns'
@@ -119,6 +119,31 @@ describe('a two-way conversation', () => {
     expect(c.now()).toMatchObject({ activity: 'listening', talking: true })
     await c.hear(0.001, PAUSE_MS / 100 + 2)
     expect(c.audio.played).toHaveLength(1)
+  })
+
+  it('never takes a page that stalls for a pause: the pause is quiet heard, not time on the clock', async () => {
+    const c = await begin()
+    c.ready()
+    await c.hear(0.2, 3)
+    c.intoHi().say(spoken(0.25, 0.5))
+    // The page is busy for two seconds: no sound comes in, though the clock and its timers run on.
+    await c.pass(2000)
+    expect(c.audio.played).toEqual([])
+    // The speaker was talking all along.
+    await c.hear(0.2, 2)
+    expect(c.audio.played).toEqual([])
+    expect(c.now()).toMatchObject({ talking: true })
+    await c.hear(0.001, PAUSE_MS / 100 + 2)
+    expect(c.audio.played.map((p) => p.level)).toEqual([0.25])
+  })
+
+  it('ends the turn when the microphone goes silent altogether', async () => {
+    const c = await begin()
+    c.ready()
+    await c.hear(0.2, 3)
+    c.intoHi().say(spoken(0.25, 0.5))
+    await c.pass(SILENT_MIC_MS + 200)
+    expect(c.audio.played.map((p) => p.level)).toEqual([0.25])
   })
 
   it('learns a room that has got noisier for good, and plays what waited', async () => {

@@ -81,8 +81,11 @@ export const ABOVE_NOISE = 2.5
 /** The room's noise is the quietest tenth of a second in this many: speech always has gaps between its words, so
  *  a long sentence never becomes the room, and a room that gets noisier for good is learnt within 5 seconds. */
 export const NOISE_FRAMES = 50
-/** This long without a voice is a pause: the translation is spoken. */
+/** This much quiet heard is a pause: the translation is spoken. It is counted in sound that has come in, not time on
+ *  the clock, so a page that stalls for a moment (a busy phone) isn't taken for the speaker pausing. */
 export const PAUSE_MS = 1200
+/** No sound at all from the microphone for this long while someone was talking also ends their turn. */
+export const SILENT_MIC_MS = 3600
 /** After a pause with words heard, the translation should sound within this long; if not, back to listening. */
 export const TRANSLATE_MS = 7000
 /** How often the turn-taking is checked between microphone frames. */
@@ -98,6 +101,8 @@ export class Translator {
   private failedWith: Problem | null = null
   private talking = false
   private lastVoice = -Infinity
+  /** How much quiet sound has come in since the last voice. */
+  private quietMs = 0
   /** The microphone's recent loudness, a tenth of a second each, for the room's noise. */
   private levels: number[] = [0.01]
   private loudFrames = 0
@@ -215,8 +220,10 @@ export class Translator {
     } else {
       this.loudFrames = 0
       this.recent = []
-      if (voice) {
+      if (!voice) this.quietMs += (samples.length / rate) * 1000
+      else {
         this.lastVoice = now
+        this.quietMs = 0
         if (!this.talking) {
           this.talking = true
           this.translatingSince = null
@@ -233,6 +240,7 @@ export class Translator {
     this.loudFrames = 0
     this.talking = true
     this.lastVoice = now
+    this.quietMs = 0
     this.translatingSince = null
     this.player.hold(true)
     this.update(settle(this.turnsNow))
@@ -247,7 +255,7 @@ export class Translator {
     if (this.over || !this.started) return
     const now = this.now()
     this.player.update()
-    if (this.talking && now - this.lastVoice > PAUSE_MS) {
+    if (this.talking && (this.quietMs > PAUSE_MS || now - this.lastVoice > SILENT_MIC_MS)) {
       this.talking = false
       this.player.hold(false)
       if (this.hearing) this.translatingSince = now
