@@ -28,7 +28,7 @@
     "@capacitor/splash-screen": "^8.0.2",
     "@capawesome/capacitor-android-edge-to-edge-support": "^8.0.8",
     "@capgo/capacitor-social-login": "^8.7.5",
-    "@capgo/capacitor-speech-recognition": "^8.4.4",
+    "@capgo/capacitor-speech-recognition": "^8.6.0",
     "@fontsource-variable/archivo": "5.3.0",
     "@fontsource/atkinson-hyperlegible": "5.3.0",
     "@fontsource/noto-sans-devanagari": "5.3.0",
