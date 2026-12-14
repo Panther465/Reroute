@@ -107,7 +107,7 @@ services:
 
   mongo:
     restart: unless-stopped
-    image: mongo:7
+    image: mongo:9
     volumes: [mongodata:/data/db]
     ports: ["127.0.0.1:${MONGO_HOST_PORT:-57017}:27017"]
     healthcheck:
